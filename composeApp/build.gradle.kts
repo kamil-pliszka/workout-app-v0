@@ -11,7 +11,11 @@ plugins {
 
 kotlin {
     android {
-        compileSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 26
         namespace = "com.pl.myworkoutapp"
         experimentalProperties["android.experimental.kmp.enableAndroidResources"] = true
