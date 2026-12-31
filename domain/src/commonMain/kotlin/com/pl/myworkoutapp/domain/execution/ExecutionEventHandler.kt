@@ -3,22 +3,28 @@ package com.pl.myworkoutapp.domain.execution
 import com.pl.myworkoutapp.domain.WorkoutRepository
 import com.pl.myworkoutapp.domain.usecase.ExerciseCompletedUseCase
 
+fun interface ExecutionEventProcessor {
+    suspend fun handle(event: ExecutionEvent)
+}
+
 /**
- * Obsługuje zdarzenia domeny wykonania treningu ([ExecutionEvent]).
- * Odpowiada za utrwalanie zmian w repozytorium (np. aktualizację bieżącego kroku, wywołanie use-case'a ukończenia ćwiczenia, zakończenie sesji).
+ * Utrwala zdarzenia domeny wykonania treningu ([ExecutionEvent]) w repozytorium.
  */
 class ExecutionEventHandler(
     private val workoutRepository: WorkoutRepository,
     private val exerciseCompletedUC: ExerciseCompletedUseCase,
-) {
+) : ExecutionEventProcessor {
 
-    suspend fun handle(event: ExecutionEvent) {
+    override suspend fun handle(event: ExecutionEvent) {
         when (event) {
             is ExecutionEvent.StepStarted ->
                 handleStepStarted(event)
 
             is ExecutionEvent.ExerciseCompleted ->
                 handleExerciseCompleted(event)
+
+            is ExecutionEvent.ExerciseSkipped ->
+                handleExerciseSkipped(event)
 
             is ExecutionEvent.WorkoutFinished ->
                 handleWorkoutFinished(event)
@@ -42,9 +48,25 @@ class ExecutionEventHandler(
             sessionId = event.sessionId,
             exercise = event.exercise,
             quantity = event.quantity,
+            actualQuantityValue = event.quantity.value,
             startTime = event.startTime,
             endTime = event.endTime,
             progress = event.progress
+        )
+    }
+
+    private suspend fun handleExerciseSkipped(
+        event: ExecutionEvent.ExerciseSkipped
+    ) {
+        exerciseCompletedUC.execute(
+            weightKg = event.weightKg,
+            sessionId = event.sessionId,
+            exercise = event.exercise,
+            quantity = event.quantity,
+            actualQuantityValue = null,
+            startTime = event.at,
+            endTime = event.at,
+            progress = event.progress,
         )
     }
 

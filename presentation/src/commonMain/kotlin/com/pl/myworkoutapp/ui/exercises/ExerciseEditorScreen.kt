@@ -106,7 +106,8 @@ fun ExerciseEditorScreen(
                 )
                 Text(stringResource(Res.string.btn_cancel))
             }*/
-            if (false) {//kiedyś dodamy warunek
+            val canDelete = !state.exercise.exerciseId.isNew()
+            if (canDelete) {
                 Button(
                     onClick = { onAction(ExerciseEditorAction.OnDeleteAction) },
                     colors = buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -136,6 +137,17 @@ fun ExerciseEditorScreen(
         maxHeight = 0.99f,
         onCancel = { onAction(ExerciseEditorAction.OnDismissRequest) }
     )
+
+    if (state.showConfirmDelete) {
+        ConfirmationDialog(
+            title = stringResource(Res.string.exercise_editor_delete_title),
+            text = stringResource(Res.string.exercise_editor_delete_question),
+            confirmText = stringResource(Res.string.btn_delete),
+            confirmButtonColors = buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            onConfirm = { onAction(ExerciseEditorAction.OnDeleteConfirm) },
+            onCancel = { onAction(ExerciseEditorAction.OnDeleteCancel) },
+        )
+    }
 }
 
 

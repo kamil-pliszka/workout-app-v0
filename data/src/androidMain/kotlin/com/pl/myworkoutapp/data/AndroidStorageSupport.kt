@@ -1,7 +1,7 @@
 package com.pl.myworkoutapp.data
 
 import android.content.Context
-import android.util.Log
+import com.pl.myworkoutapp.core.Log
 import com.pl.myworkoutapp.domain.StorageSupport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,6 +34,21 @@ class AndroidStorageSupport(
     }
 
     override suspend fun cleanupTemporary() = withContext(Dispatchers.IO) {
+        val temporaryFiles = sequenceOf(context.cacheDir, context.filesDir)
+            .flatMap { directory -> directory.listFiles().orEmpty().asSequence() }
+            .toList()
+        temporaryFiles
+            .filter { file ->
+                file.isFile && (
+                    file.name.startsWith("img_") ||
+                        file.name.startsWith("_tmp_camera_")
+                    )
+            }
+            .forEach { file ->
+                if (!file.delete()) {
+                    Log.e(TAG, "Cannot delete temporary file: ${file.absolutePath}")
+                }
+            }
     }
 
     /*override suspend fun saveProfileImage(input: InputStream): String = withContext(Dispatchers.IO) {
@@ -55,7 +70,7 @@ class AndroidStorageSupport(
             finalFile.absolutePath
         }
 
-    override suspend fun delete(path: String) {
+    override suspend fun delete(path: String) = withContext(Dispatchers.IO) {
         val file = File(path)
         if (!file.delete()) {
             Log.e(TAG, "Cannot delete file: $path")

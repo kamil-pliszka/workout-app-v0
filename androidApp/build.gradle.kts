@@ -38,8 +38,11 @@ android {
 
 dependencies {
     implementation(projects.composeApp)
+    androidTestImplementation(projects.presentation)
+    androidTestImplementation(projects.domain)
 
     implementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.tooling)//!
     debugImplementation(libs.androidx.compose.ui.tooling.preview)//!
 
@@ -55,6 +58,8 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.testExt.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     implementation(libs.koin.android)
 }

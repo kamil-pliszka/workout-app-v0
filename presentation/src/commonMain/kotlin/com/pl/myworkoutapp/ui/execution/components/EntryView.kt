@@ -13,8 +13,8 @@ import com.pl.myworkoutapp.ui.common.asUiImage
 import com.pl.myworkoutapp.ui.common.asUiText
 import com.pl.myworkoutapp.ui.execution.*
 import com.pl.myworkoutapp.ui.theme.AppTheme
-import myworkoutapplication.presentation.generated.resources.Res
-import myworkoutapplication.presentation.generated.resources.ic_squat
+import myworkoutapplication.presentation.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 
 @Composable
@@ -33,13 +33,11 @@ fun EntryView(
                 progress = { state.progress },
                 modifier = Modifier.fillMaxWidth().height(4.dp)
             )
-            Text("IntroView")
             Text(state.title.asString())
-
-            Text("Start za: ${state.remainingSeconds}")
+            Text(stringResource(Res.string.execution_starts_in, state.remainingSeconds))
 
             state.nextExercise?.let {
-                Text("Next: ${it.exerciseId}")
+                Text(stringResource(Res.string.execution_next_exercise, it.title.asString()))
             }
 
             Button(
@@ -47,7 +45,7 @@ fun EntryView(
                     onAction(WorkoutExecutionAction.SkipClicked)
                 }
             ) {
-                Text("Start now")
+                Text(stringResource(Res.string.execution_start_now))
             }
 
             Button(
@@ -55,7 +53,7 @@ fun EntryView(
                     onAction(WorkoutExecutionAction.PauseClicked)
                 }
             ) {
-                Text("Pause")
+                Text(stringResource(Res.string.execution_pause))
             }
         }
     }

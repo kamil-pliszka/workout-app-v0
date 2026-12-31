@@ -12,6 +12,7 @@ import com.pl.myworkoutapp.domain.model.exercise.ExerciseId
 import com.pl.myworkoutapp.domain.model.plan.PlanId
 import com.pl.myworkoutapp.domain.model.plan.TrainingPlan
 import com.pl.myworkoutapp.domain.model.user.UserProfile
+import com.pl.myworkoutapp.domain.model.user.Settings
 import com.pl.myworkoutapp.domain.model.workout.CustomWorkout
 import com.pl.myworkoutapp.domain.model.workout.PerformedExercise
 import com.pl.myworkoutapp.domain.model.workout.Workout
@@ -46,10 +47,12 @@ class GetExerciseInfoUseCaseTest {
         override val languageFlow: Flow<String> = flowOf(language)
         override val userProfileFlow: Flow<UserProfile> = flowOf(UserProfile(name = null, weightKg = null, birthYear = null, gender = null, photoPath = null))
         override val weightFlow: Flow<Double> = flowOf(70.0)
+        override val settingsFlow: Flow<Settings> = flowOf(Settings())
 
         override suspend fun getLanguageOnce(): String = language
         override suspend fun updateLanguage(language: String) {}
         override suspend fun save(userProfile: UserProfile) {}
+        override suspend fun saveSettings(settings: Settings) {}
         override suspend fun clearAllSettings() {}
     }
 
@@ -78,6 +81,7 @@ class GetExerciseInfoUseCaseTest {
         override fun observeMainCustomWorkoutsIds(): Flow<List<WorkoutId.Custom>> = flowOf(emptyList())
         override suspend fun findLatestBasedOn(builtInId: WorkoutId.BuiltIn): CustomWorkout? = null
         override suspend fun deleteWorkout(id: WorkoutId.Custom) {}
+        override suspend fun deleteCustomExercise(id: ExerciseId.Custom) {}
         override suspend fun findLatestWorkoutSession(planId: PlanId?, workoutId: WorkoutId): WorkoutSession? = null
         override suspend fun updateSessionCurrentStep(sessionId: Long, currentStepIndex: Int) {}
         override suspend fun finishWorkoutSession(sessionId: Long, endTime: Instant) {}

@@ -45,35 +45,38 @@ class EstimateWorkoutMetricsUseCase {
             }
 
             is WorkoutExercise -> {
-                estimateExercise(item.quantity.value, exercisesMap.getValue(item.exerciseId))
+                estimateExercise(item.quantity, exercisesMap.getValue(item.exerciseId))
             }
         }
     }
 
-    private fun estimateExercise(quantity: Int, exercise: Exercise): ItemMetrics {
+    private fun estimateExercise(quantity: Quantity, exercise: Exercise): ItemMetrics {
         val duration = estimateExerciseDuration(quantity, exercise)
-        val kcal = estimateKcalPerKg(duration.toDouble(), exercise.met)
+        val kcal = estimateKcalPerKg(duration, exercise.met)
 
-        return ItemMetrics(duration.toDouble(), kcal)
+        return ItemMetrics(duration, kcal)
     }
 
-    private fun estimateExerciseDuration(quantity: Int, exercise: Exercise): Float {
-        return when (exercise.quantityType) {
+    private fun estimateExerciseDuration(quantity: Quantity, exercise: Exercise): Double {
+        return when (quantity.type) {
             QuantityType.REPS -> {
                 val secondsPerRep = requireNotNull(exercise.secondsPerRep)
-                (quantity * secondsPerRep).toFloat()
+                quantity.value * secondsPerRep
             }
 
             QuantityType.REPS_PER_SIDE -> {
                 val secondsPerRep = requireNotNull(exercise.secondsPerRep)
-                (quantity * 2 * secondsPerRep).toFloat()
+                quantity.value * 2.0 * secondsPerRep
             }
 
-            QuantityType.DURATION -> quantity.toFloat()
+            QuantityType.DURATION -> quantity.value.toDouble()
 
             QuantityType.DISTANCE -> {
                 val metersPerSecond = requireNotNull(exercise.metersPerSecond)
-                (quantity / metersPerSecond).toFloat()
+                require(metersPerSecond.isFinite() && metersPerSecond > 0.0) {
+                    "metersPerSecond must be finite and greater than zero"
+                }
+                quantity.value / metersPerSecond
             }
         }
     }
@@ -95,8 +98,7 @@ class EstimateWorkoutMetricsUseCase {
 
             is CircuitStructure.EMOM -> {
                 val total = circuit.structure.minutes * 60.0
-                val kcal = if (itemsSum.durationSeconds == 0.0) 0.0
-                else (itemsSum.baseKcalPerKg * (total / itemsSum.durationSeconds))
+                val kcal = itemsSum.baseKcalPerKg * circuit.structure.minutes
                 ItemMetrics(total, kcal)
             }
 
@@ -108,11 +110,12 @@ class EstimateWorkoutMetricsUseCase {
             }
 
             is CircuitStructure.Tabata -> {
-                val totalTime = (circuit.structure.workSec + circuit.structure.restSec) *
+                val workDuration = circuit.structure.workSec.toDouble() * circuit.structure.rounds
+                val totalTime = (circuit.structure.workSec.toDouble() + circuit.structure.restSec) *
                         circuit.structure.rounds
 
-                val kcal = estimateKcalPerKg(totalTime.toDouble(), 10.0) // tabata zwykle intensywna //TODO - zahardkodowana wartość
-                ItemMetrics(totalTime.toDouble(), kcal)
+                val kcal = estimateKcalPerKg(workDuration, 10.0) // Tabata rest intervals do not add exercise calories.
+                ItemMetrics(totalTime, kcal)
             }
         }
     }

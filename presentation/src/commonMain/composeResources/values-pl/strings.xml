@@ -26,6 +26,9 @@
     <string name="settings_profile">Profil</string>
     <string name="settings_general">Ogólne</string>
     <string name="settings_language">Język aplikacji</string>
+    <string name="settings_exercise_rest">Przerwa między ćwiczeniami (sek)</string>
+    <string name="settings_circuit_rest">Przerwa między obwodami/rundami (sek)</string>
+    <string name="settings_rest_error">Czas przerw musi być liczbą całkowitą większą lub równą 0</string>
     <string name="settings_backup_and_recovery">Kopia zapasowa i przywracanie</string>
     <string name="settings_csv_export">Eksport do CSV</string>
     <string name="settings_csv_import">Import z CSV</string>
@@ -36,6 +39,7 @@
     <string name="settings_delete_all_data_question">Usunąć dane?</string>
     <string name="settings_delete_all_data_description">Czy na pewno jesteś pewien że chcesz usunąć dane?</string>
     <string name="settings_delete_all_data_delete_button">Usuń</string>
+    <string name="settings_delete_all_data_success">Wszystkie dane aplikacji zostały usunięte</string>
     <string name="settings_version">Wersja</string>
     <string name="profile_error_in_avatar_image">Niepoprawne zdjęcie profilowe</string>
     <string name="profile_pick_from_gallery">Wybierz z galerii</string>
@@ -162,6 +166,10 @@
     <string name="exercise_editor_choose_value">Wybierz...</string>
     <string name="exercise_editor_add_exercise">Nowe ćwiczenie</string>
     <string name="exercise_editor_edit_exercise">Edycja ćwiczenia</string>
+    <string name="exercise_editor_delete_success">Ćwiczenie zostało usunięte</string>
+    <string name="exercise_editor_delete_failed">Błąd podczas usuwania ćwiczenia %1$s</string>
+    <string name="exercise_editor_delete_title">Usuń ćwiczenie</string>
+    <string name="exercise_editor_delete_question">Czy na pewno chcesz usunąć to ćwiczenie?</string>
 
     <string name="muscle_group_abs">Mięśnie brzucha</string>
     <string name="muscle_group_back">Mięśnie pleców</string>
@@ -188,6 +196,26 @@
     <string name="exercise_jumping_jacks">PAJACYKI</string>
     <string name="exercise_push_up">POMPKI</string>
     <string name="exercise_plank">DESKA</string>
+
+    <string name="execution_entry_start">Zaczynamy! Powodzenia!</string>
+    <string name="execution_entry_resume">Wznawiamy trening...</string>
+    <string name="execution_exercise_title">Ćwiczenie</string>
+    <string name="execution_rest_title">Czas na odpoczynek. Przygotuj się na kolejne ćwiczenie!</string>
+    <string name="execution_paused_title">Trening wstrzymany</string>
+    <string name="execution_finished_title">Trening ukończony!</string>
+    <string name="execution_calories_burned">Spalone kalorie: %1$d kcal</string>
+    <string name="execution_next_exercise">Następne: %1$s</string>
+    <string name="execution_current_exercise">Bieżące: %1$s</string>
+    <string name="execution_starts_in">Start za: %1$d s</string>
+    <string name="execution_time">Czas: %1$d s</string>
+    <string name="execution_distance">Dystans: %1$d m</string>
+    <string name="execution_repetitions">Powtórzenia: %1$d</string>
+    <string name="execution_start_now">Start teraz</string>
+    <string name="execution_pause">Wstrzymaj</string>
+    <string name="execution_resume">Wznów</string>
+    <string name="execution_finish_exercise">Zakończ ćwiczenie</string>
+    <string name="execution_skip">Pomiń</string>
+    <string name="execution_skip_rest">Pomiń przerwę</string>
 
     <string name="speech_text_half_time">Połowa czasu</string>
     <string name="speech_text_rest_finished">Koniec przerwy</string>

@@ -32,6 +32,7 @@ data class ExerciseEditorUiState(
     val exercise: ExerciseEditorUiModel = ExerciseEditorUiModel(),
     val initialExe: ExerciseEditorUiModel = ExerciseEditorUiModel(),
     val showConfirmDiscard: Boolean = false,
+    val showConfirmDelete: Boolean = false,
 ) {
     fun displayError(field: ExeEditorField) =
         touchedFields.contains(field) && errors.containsKey(field)

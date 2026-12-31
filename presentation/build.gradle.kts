@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
 }
 
+compose.resources {
+    publicResClass = true
+}
+
 kotlin {
     android {
         compileSdk {
@@ -56,6 +60,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)

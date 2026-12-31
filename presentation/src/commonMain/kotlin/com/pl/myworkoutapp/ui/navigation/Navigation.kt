@@ -145,6 +145,7 @@ fun Navigation(
             ObserveAsEvents(viewModel.events) { event ->
                 when (event) {
                     is SettingsEvent.ShowError -> messageCoordinator.error(event.text)
+                    is SettingsEvent.ShowMessage -> messageCoordinator.success(event.text)
                 }
             }
             val state by viewModel.state.collectAsStateWithLifecycle()

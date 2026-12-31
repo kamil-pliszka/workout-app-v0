@@ -51,6 +51,7 @@ sealed interface WorkoutExecutionUiState {
 
     data class Finished(
         val title: UiText,
+        val caloriesBurned: Int,
     ) : WorkoutExecutionUiState
 }
 

@@ -12,5 +12,8 @@ sealed interface SettingsAction {
     data class OnPhotoCaptured(val path: String?) : SettingsAction
     object OnCameraStart : SettingsAction
     object OnSaveProfile : SettingsAction
+    data class OnExerciseRestChange(val value: String) : SettingsAction
+    data class OnCircuitRestChange(val value: String) : SettingsAction
+    object OnSaveSettings : SettingsAction
 //    data class NavToWorkout(val workoutId: String) : WorkoutsAction
 }

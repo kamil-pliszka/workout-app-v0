@@ -18,8 +18,8 @@ import com.pl.myworkoutapp.ui.common.asUiText
 import com.pl.myworkoutapp.ui.execution.*
 import com.pl.myworkoutapp.ui.theme.AppTheme
 import com.pl.myworkoutapp.ui.theme.EurostileExt
-import myworkoutapplication.presentation.generated.resources.Res
-import myworkoutapplication.presentation.generated.resources.ic_squat
+import myworkoutapplication.presentation.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RestView(
@@ -36,18 +36,17 @@ fun RestView(
                 progress = { state.progress },
                 modifier = Modifier.fillMaxWidth().height(4.dp)
             )
-            Text("RestView")
             Text(state.title.asString())
 
             Text(
-                text = "CZAS: ${state.remainingSeconds}",
+                text = stringResource(Res.string.execution_time, state.remainingSeconds),
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = EurostileExt,
                 fontSize = 32.sp,
             )
 
             state.nextExercise?.let {
-                Text("Next: ${it.exerciseId}")
+                Text(stringResource(Res.string.execution_next_exercise, it.title.asString()))
             }
 
             Button(
@@ -55,7 +54,7 @@ fun RestView(
                     onAction(WorkoutExecutionAction.SkipClicked)
                 }
             ) {
-                Text("Skip Rest")
+                Text(stringResource(Res.string.execution_skip_rest))
             }
 
             Button(
@@ -63,7 +62,7 @@ fun RestView(
                     onAction(WorkoutExecutionAction.PauseClicked)
                 }
             ) {
-                Text("Pause")
+                Text(stringResource(Res.string.execution_pause))
             }
         }
     }

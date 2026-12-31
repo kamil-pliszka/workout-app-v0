@@ -38,10 +38,12 @@ sealed interface ExecutionStep {
     data class ExerciseStep(
         val exercise: Exercise,
         val quantity: Quantity,
+        val intervalSeconds: Int? = null,
     ) : ExecutionStep
 
     /** Krok stanowiący przerwę o zadanej liczbie sekund. */
     data class RestStep(
         val durationSeconds: Int,
+        val intervalSeconds: Int? = null,
     ) : ExecutionStep
 }

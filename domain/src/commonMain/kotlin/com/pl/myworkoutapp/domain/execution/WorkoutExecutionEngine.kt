@@ -1,8 +1,12 @@
 package com.pl.myworkoutapp.domain.execution
 
+import com.pl.myworkoutapp.core.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Runtime workflow engine dla wykonywania treningu.
@@ -19,6 +23,8 @@ class WorkoutExecutionEngine(
     private val timer: ExecutionTimer,
     private val signalResolver: ExecutionSignalResolver,
     private val eventResolver: ExecutionEventResolver,
+    private val eventProcessor: ExecutionEventProcessor,
+    private val persistenceScope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow<WorkoutExecutionRuntime?>(null)
     val state = _state.asStateFlow()
@@ -26,10 +32,10 @@ class WorkoutExecutionEngine(
     private val _signals = Channel<ExecutionSignal>(Channel.BUFFERED)
     val signals = _signals.receiveAsFlow()
 
-    private val _events = Channel<ExecutionEvent>(Channel.BUFFERED)
-    val events = _events.receiveAsFlow()
-
+    private val _events = Channel<ExecutionEvent>(Channel.UNLIMITED)
     private var timerJob: Job? = null
+    private val _persistenceErrors = Channel<Throwable>(Channel.BUFFERED)
+    val persistenceErrors = _persistenceErrors.receiveAsFlow()
 
     fun start(
         initial: WorkoutExecutionRuntime,
@@ -37,6 +43,21 @@ class WorkoutExecutionEngine(
     ) {
         timerJob?.cancel()
         _state.value = initial
+        persistenceScope.launch {
+            try {
+                _events.receiveAsFlow().collect { event ->
+                    try {
+                        eventProcessor.handle(event)
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        Log.e("WorkoutExecutionEngine", "Failed to persist execution event", e)
+                        _persistenceErrors.trySend(e)
+                    }
+                }
+            } finally {
+                _persistenceErrors.close()
+            }
+        }
         emitSignal(
             ExecutionSignal.KeepScreenOn(true)
         )
@@ -49,23 +70,42 @@ class WorkoutExecutionEngine(
     }
 
     fun stop() {
-        emitSignal(
-            ExecutionSignal.KeepScreenOn(false)
-        )
+        while (true) {
+            val current = _state.value ?: break
+            if (_state.compareAndSet(current, null)) {
+                emitSignal(ExecutionSignal.KeepScreenOn(false))
+                break
+            }
+        }
         timerJob?.cancel()
         timerJob = null
-        _state.value = null
+        _events.close()
     }
 
     fun dispatch(command: ExecutionCommand) {
-        val current = _state.value ?: return
-        val newState = stateMachine.transition(current, command)
-        _state.value = newState
+        val now = Clock.System.now()
+        var current = _state.value ?: return
+        while (true) {
+            val newState = stateMachine.transition(current, command, now)
+            if (_state.compareAndSet(current, newState)) {
+                dispatchTransition(current, newState, command, now)
+                return
+            }
+            current = _state.value ?: return
+        }
+    }
 
+    private fun dispatchTransition(
+        current: WorkoutExecutionRuntime,
+        newState: WorkoutExecutionRuntime,
+        command: ExecutionCommand,
+        now: Instant,
+    ) {
         eventResolver.resolve(
             old = current,
             new = newState,
             command = command,
+            now = now,
         ).forEach {
             emitEvent(it)
         }

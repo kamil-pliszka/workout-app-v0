@@ -20,6 +20,7 @@ import kotlin.time.Instant
 class ExecutionStateMachineTest {
 
     private val stateMachine = ExecutionStateMachine()
+    private val now = Instant.fromEpochSeconds(100)
 
     @Test
     fun entryTick_withOutOfBoundsHighStartStepIndex_fallsBackToZero() {
@@ -32,7 +33,7 @@ class ExecutionStateMachineTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = 99)
         )
 
-        val result = stateMachine.transition(runtime, ExecutionCommand.Tick)
+        val result = stateMachine.transition(runtime, ExecutionCommand.Tick, now)
 
         val state = assertIs<ExerciseState>(result.state)
         assertEquals(0, state.stepIndex)
@@ -50,7 +51,7 @@ class ExecutionStateMachineTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = -3)
         )
 
-        val result = stateMachine.transition(runtime, ExecutionCommand.Tick)
+        val result = stateMachine.transition(runtime, ExecutionCommand.Tick, now)
 
         val state = assertIs<ExerciseState>(result.state)
         assertEquals(0, state.stepIndex)
@@ -69,7 +70,7 @@ class ExecutionStateMachineTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = 2)
         )
 
-        val result = stateMachine.transition(runtime, ExecutionCommand.Tick)
+        val result = stateMachine.transition(runtime, ExecutionCommand.Tick, now)
 
         val state = assertIs<ExerciseState>(result.state)
         assertEquals(2, state.stepIndex)
@@ -83,9 +84,195 @@ class ExecutionStateMachineTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = 3)
         )
 
-        val result = stateMachine.transition(runtime, ExecutionCommand.Tick)
+        val result = stateMachine.transition(runtime, ExecutionCommand.Tick, now)
 
         assertIs<FinishedState>(result.state)
+    }
+
+    @Test
+    fun skipEntry_startsAtStoredResumeIndex() {
+        val steps = listOf(
+            exerciseStep(id = 1L, durationSeconds = 30),
+            ExecutionStep.RestStep(durationSeconds = 15),
+            exerciseStep(id = 2L, durationSeconds = 45)
+        )
+        val runtime = runtime(
+            steps = steps,
+            state = EntryState(remainingSeconds = 5, startStepIndex = 2)
+        )
+
+        val result = stateMachine.transition(runtime, ExecutionCommand.Skip, now)
+
+        val state = assertIs<ExerciseState>(result.state)
+        assertEquals(2, state.stepIndex)
+    }
+
+    @Test
+    fun resume_excludesPausedDurationFromExerciseStartTime() {
+        val exerciseStartedAt = Instant.fromEpochSeconds(10)
+        val runtime = runtime(
+            steps = listOf(exerciseStep(id = 1L, durationSeconds = 30)),
+            state = ExerciseState(
+                stepIndex = 0,
+                targetState = ExerciseTargetState.Manual,
+                startTime = exerciseStartedAt,
+            )
+        ).copy(
+            plan = ExecutionPlan(
+                steps = listOf(exerciseStep(id = 1L, durationSeconds = 30)),
+                amrapLoops = listOf(AmrapLoop(0, 0, durationSeconds = 60)),
+            ),
+            amrapStartedAt = mapOf(0 to exerciseStartedAt),
+        )
+
+        val paused = stateMachine.transition(
+            runtime,
+            ExecutionCommand.Pause,
+            Instant.fromEpochSeconds(20),
+        )
+        val resumed = stateMachine.transition(
+            paused,
+            ExecutionCommand.Resume,
+            Instant.fromEpochSeconds(50),
+        )
+
+        val state = assertIs<ExerciseState>(resumed.state)
+        assertEquals(Instant.fromEpochSeconds(40), state.startTime)
+        assertEquals(Instant.fromEpochSeconds(40), resumed.amrapStartedAt[0])
+    }
+
+    @Test
+    fun amrapTick_afterTimeLimit_exitsCircuit() {
+        val runtime = runtime(
+            steps = listOf(exerciseStep(id = 1L, durationSeconds = 30)),
+            state = ExerciseState(
+                stepIndex = 0,
+                targetState = ExerciseTargetState.Manual,
+                startTime = Instant.fromEpochSeconds(100),
+            )
+        ).copy(
+            plan = ExecutionPlan(
+                steps = listOf(exerciseStep(id = 1L, durationSeconds = 30)),
+                amrapLoops = listOf(AmrapLoop(0, 0, durationSeconds = 5)),
+            ),
+            amrapStartedAt = mapOf(0 to Instant.fromEpochSeconds(100)),
+        )
+
+        val result = stateMachine.transition(
+            runtime,
+            ExecutionCommand.Tick,
+            Instant.fromEpochSeconds(105),
+        )
+
+        assertIs<FinishedState>(result.state)
+    }
+
+    @Test
+    fun amrapExerciseCompletedBeforeTimeLimit_startsAnotherRound() {
+        val runtime = runtime(
+            steps = listOf(exerciseStep(id = 1L, durationSeconds = 30)),
+            state = ExerciseState(
+                stepIndex = 0,
+                targetState = ExerciseTargetState.Manual,
+                startTime = Instant.fromEpochSeconds(100),
+            )
+        ).copy(
+            plan = ExecutionPlan(
+                steps = listOf(exerciseStep(id = 1L, durationSeconds = 30)),
+                amrapLoops = listOf(AmrapLoop(0, 0, durationSeconds = 60)),
+            ),
+            amrapStartedAt = mapOf(0 to Instant.fromEpochSeconds(100)),
+        )
+
+        val result = stateMachine.transition(
+            runtime,
+            ExecutionCommand.FinishExercise,
+            Instant.fromEpochSeconds(110),
+        )
+
+        assertEquals(0, assertIs<ExerciseState>(result.state).stepIndex)
+        assertEquals(Instant.fromEpochSeconds(100), result.amrapStartedAt[0])
+    }
+
+    @Test
+    fun amrapRoundRestart_keepsProgressMonotonic() {
+        val steps = listOf(
+            exerciseStep(id = 1L, durationSeconds = 30),
+            exerciseStep(id = 2L, durationSeconds = 30),
+        )
+        val runtime = runtime(
+            steps = steps,
+            state = ExerciseState(
+                stepIndex = 1,
+                targetState = ExerciseTargetState.Manual,
+                startTime = Instant.fromEpochSeconds(100),
+            )
+        ).copy(
+            plan = ExecutionPlan(
+                steps = steps,
+                amrapLoops = listOf(AmrapLoop(0, 1, durationSeconds = 60)),
+            ),
+            amrapStartedAt = mapOf(0 to Instant.fromEpochSeconds(100)),
+        )
+
+        val result = stateMachine.transition(
+            runtime,
+            ExecutionCommand.FinishExercise,
+            Instant.fromEpochSeconds(110),
+        )
+
+        assertEquals(0, assertIs<ExerciseState>(result.state).stepIndex)
+        assertEquals(1f, result.calculateProgress())
+    }
+
+    @Test
+    fun emomTick_atIntervalEnd_startsNextMinuteWithoutExtraRest() {
+        val steps = listOf(
+            exerciseStep(id = 1L, durationSeconds = 90).copy(intervalSeconds = 60),
+            ExecutionStep.RestStep(durationSeconds = 0, intervalSeconds = 60),
+            exerciseStep(id = 2L, durationSeconds = 90).copy(intervalSeconds = 60),
+        )
+        val runtime = runtime(
+            steps = steps,
+            state = ExerciseState(
+                stepIndex = 0,
+                targetState = ExerciseTargetState.Manual,
+                startTime = Instant.fromEpochSeconds(100),
+            )
+        )
+
+        val result = stateMachine.transition(
+            runtime,
+            ExecutionCommand.Tick,
+            Instant.fromEpochSeconds(160),
+        )
+
+        assertEquals(2, assertIs<ExerciseState>(result.state).stepIndex)
+    }
+
+    @Test
+    fun nextExerciseInsideAmrap_returnsFirstExerciseForNextRound() {
+        val steps = listOf(
+            exerciseStep(id = 1L, durationSeconds = 30),
+            ExecutionStep.RestStep(durationSeconds = 15),
+        )
+        val runtime = runtime(
+            steps = steps,
+            state = ExerciseState(
+                stepIndex = 0,
+                targetState = ExerciseTargetState.Manual,
+                startTime = now,
+            )
+        ).copy(
+            plan = ExecutionPlan(
+                steps = steps,
+                amrapLoops = listOf(AmrapLoop(0, 1, durationSeconds = 60)),
+            ),
+            amrapStartedAt = mapOf(0 to now),
+        )
+
+        @Suppress("RemoveExplicitTypeArguments")
+        assertEquals<ExecutionStep?>(steps[0], runtime.nextExerciseOrNull(fromStepIndex = 1))
     }
 
     private fun exerciseStep(

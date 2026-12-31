@@ -28,12 +28,13 @@ class WorkoutsViewModel(
 
     private fun observeWorkouts() {
         viewModelScope.launch {
-            val weightKg = appSettingRepository.weightFlow.first()
-            getMainWorkoutsUseCase.execute(weightKg).collect { workoutsWithMetrics ->
-                _state.value = WorkoutsUiState(
-                    isLoading = false,
-                    workouts = workoutsWithMetrics.map { it.workout.toUi(it.metrics) }
-                )
+            getMainWorkoutsUseCase.execute(appSettingRepository.weightFlow).collect { workoutsWithMetrics ->
+                _state.update {
+                    WorkoutsUiState(
+                        isLoading = false,
+                        workouts = workoutsWithMetrics.map { it.workout.toUi(it.metrics) }
+                    )
+                }
             }
         }
     }

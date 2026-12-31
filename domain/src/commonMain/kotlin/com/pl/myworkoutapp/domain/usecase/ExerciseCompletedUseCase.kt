@@ -14,12 +14,17 @@ class ExerciseCompletedUseCase(
         sessionId: Long,
         exercise: Exercise,
         quantity: Quantity,
+        actualQuantityValue: Int?,
         startTime: Instant,
         endTime: Instant,
         progress: Float,
     ) {
-        //czas w sekundach
-        val duration = (endTime.toEpochMilliseconds() - startTime.toEpochMilliseconds()) / 1000.0
+        val normalizedEndTime = if (endTime < startTime) startTime else endTime
+        val duration = if (actualQuantityValue == null) {
+            0.0
+        } else {
+            (normalizedEndTime.toEpochMilliseconds() - startTime.toEpochMilliseconds()) / 1000.0
+        }
         val calories = calculateKcal(
             durationSeconds = duration,
             met = exercise.met,
@@ -39,12 +44,11 @@ class ExerciseCompletedUseCase(
             sessionId = sessionId,
             exerciseId = exercise.id,
             plannedQuantity = quantity,
-            actualQuantityValue = quantity.value,
+            actualQuantityValue = actualQuantityValue,
             startTime = startTime,
-            endTime = endTime,
+            endTime = normalizedEndTime,
             calories = calories,
         )
-
 
         workoutRepository.completeExercise(performedExercise, newSession)
     }

@@ -22,7 +22,7 @@ class GetMainWorkoutsUseCase(
     private val hydrator: WorkoutHydrator,
 ) {
     fun execute(
-        weightKg: Double
+        weightFlow: Flow<Double>
     ): Flow<List<WorkoutWithMetrics>> {
         val builtInWorkouts = listOf(
             //tutaj wybieramy konkretne zestawy i określamy ich kolejność
@@ -38,9 +38,10 @@ class GetMainWorkoutsUseCase(
         val builtInIds = builtInWorkouts.map { it.id }.toSet()
 
         return combine(
+            weightFlow,
             repository.observeLatestBasedOn(builtInIds),
             repository.observeMainCustomWorkouts(),
-        ) { latestCustoms, standaloneCustoms ->
+        ) { weightKg, latestCustoms, standaloneCustoms ->
 
             val customMap = latestCustoms.associateBy { it.basedOn }
 

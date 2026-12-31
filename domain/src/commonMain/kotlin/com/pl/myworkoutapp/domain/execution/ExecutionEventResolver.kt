@@ -1,6 +1,6 @@
 package com.pl.myworkoutapp.domain.execution
 
-import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Wyznacza listę zdarzeń ([ExecutionEvent]) na podstawie przejścia ze starego stanu do nowego stanu
@@ -12,7 +12,8 @@ class ExecutionEventResolver {
     fun resolve(
         old: WorkoutExecutionRuntime,
         new: WorkoutExecutionRuntime,
-        command: ExecutionCommand
+        command: ExecutionCommand,
+        now: Instant,
     ): List<ExecutionEvent> {
         if (command is ExecutionCommand.Pause || command is ExecutionCommand.Resume) {
             return emptyList()
@@ -20,24 +21,49 @@ class ExecutionEventResolver {
         return buildList {
             val oldStepIndex = old.state.stepIndexOrNull()
             val newStepIndex = new.state.stepIndexOrNull()
-            val now = Clock.System.now()
-            if (old.state is ExerciseState) {
-                //zakończenie ćwiczenia
-                if (oldStepIndex != null && oldStepIndex != newStepIndex) {
+            val oldExerciseState = old.state as? ExerciseState
+            val newExerciseState = new.state as? ExerciseState
+            oldExerciseState?.let { exerciseState ->
+                val exerciseEnded =
+                    oldStepIndex != newStepIndex ||
+                        newExerciseState?.startTime != exerciseState.startTime
+                if (exerciseEnded) {
                     val exeStep =
-                        old.plan.steps.getOrNull(oldStepIndex) as? ExecutionStep.ExerciseStep
+                        old.plan.steps.getOrNull(exerciseState.stepIndex) as? ExecutionStep.ExerciseStep
                     exeStep?.let {
-                        add(
-                            ExecutionEvent.ExerciseCompleted(
-                                weightKg = old.weightKg,
-                                sessionId = old.session.id,
-                                exercise = exeStep.exercise,
-                                quantity = exeStep.quantity,
-                                startTime = old.state.startTime,
-                                endTime = now,
-                                progress = new.calculateProgress()
+                        val countdownCompletedByTick =
+                            command == ExecutionCommand.Tick &&
+                                exerciseState.targetState.let { target ->
+                                    target is ExerciseTargetState.Countdown &&
+                                        target.remainingSeconds <= 1
+                                }
+                        if (
+                            command == ExecutionCommand.Skip ||
+                            (!countdownCompletedByTick && exceededTimeLimit(old, exeStep, now))
+                        ) {
+                            add(
+                                ExecutionEvent.ExerciseSkipped(
+                                    sessionId = old.session.id,
+                                    exercise = exeStep.exercise,
+                                    quantity = exeStep.quantity,
+                                    at = now,
+                                    progress = new.calculateProgress(),
+                                    weightKg = old.weightKg,
+                                )
                             )
-                        )
+                        } else {
+                            add(
+                                ExecutionEvent.ExerciseCompleted(
+                                    weightKg = old.weightKg,
+                                    sessionId = old.session.id,
+                                    exercise = exeStep.exercise,
+                                    quantity = exeStep.quantity,
+                                    startTime = exerciseState.startTime,
+                                    endTime = now,
+                                    progress = new.calculateProgress()
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -58,5 +84,25 @@ class ExecutionEventResolver {
                 )
             }
         }
+    }
+
+    private fun exceededTimeLimit(
+        runtime: WorkoutExecutionRuntime,
+        step: ExecutionStep.ExerciseStep,
+        now: Instant,
+    ): Boolean {
+        val state = runtime.state as? ExerciseState ?: return false
+        val intervalExpired = step.intervalSeconds?.let {
+            (now - state.startTime).inWholeSeconds >= it.toLong()
+        } == true
+        val loop = runtime.plan.amrapLoops.firstOrNull {
+            state.stepIndex in it.startStepIndex..it.endStepIndex
+        }
+        val loopExpired = loop?.let { amrap ->
+            runtime.amrapStartedAt[amrap.startStepIndex]?.let { startedAt ->
+                (now - startedAt).inWholeSeconds >= amrap.durationSeconds.toLong()
+            }
+        } == true
+        return intervalExpired || loopExpired
     }
 }

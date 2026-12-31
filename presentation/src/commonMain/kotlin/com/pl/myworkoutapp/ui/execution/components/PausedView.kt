@@ -15,8 +15,8 @@ import com.pl.myworkoutapp.ui.common.asUiImage
 import com.pl.myworkoutapp.ui.common.asUiText
 import com.pl.myworkoutapp.ui.execution.*
 import com.pl.myworkoutapp.ui.theme.AppTheme
-import myworkoutapplication.presentation.generated.resources.Res
-import myworkoutapplication.presentation.generated.resources.ic_squat
+import myworkoutapplication.presentation.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PausedView(
@@ -34,11 +34,10 @@ fun PausedView(
                 progress = { state.progress },
                 modifier = Modifier.fillMaxWidth().height(4.dp)
             )
-            Text("PausedView")
             Text(state.title.asString())
 
             state.currentExercise?.let {
-                Text("${it.exerciseId}")
+                Text(stringResource(Res.string.execution_current_exercise, it.title.asString()))
             }
 
             Button(
@@ -48,7 +47,7 @@ fun PausedView(
                     )
                 }
             ) {
-                Text("Resume")
+                Text(stringResource(Res.string.execution_resume))
             }
         }
     }

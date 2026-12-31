@@ -10,13 +10,17 @@ import com.pl.myworkoutapp.domain.model.exercise.*
 import com.pl.myworkoutapp.ui.app.AppStateHolder
 import com.pl.myworkoutapp.ui.common.asUiText
 import com.pl.myworkoutapp.ui.common.toUiConfig
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import myworkoutapplication.presentation.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.cancellation.CancellationException
 
+
+private const val EXERCISE_EDITOR_TAG = "ExerciseEditorViewModel"
 
 class ExerciseEditorViewModel(
     private val repository: WorkoutRepository,
@@ -28,7 +32,7 @@ class ExerciseEditorViewModel(
     private val appStateHolder: AppStateHolder,//TODO - zastanowic sie czy potrzebne, moze zrbic eventami
 ) : ViewModel() {
     private companion object {
-        const val TAG = "ExerciseEditorViewModel"
+        const val TAG = EXERCISE_EDITOR_TAG
     }
 
     private val exerciseIdParam: String =
@@ -130,7 +134,22 @@ class ExerciseEditorViewModel(
     fun onAction(action: ExerciseEditorAction) {
         println("Got action: $action")
         when (action) {
-            ExerciseEditorAction.OnDeleteAction -> TODO()
+            ExerciseEditorAction.OnDeleteAction -> {
+                val customId = _state.value.exercise.exerciseId as? ExerciseId.Custom
+                if (customId != null && !customId.isNew()) {
+                    _state.update { it.copy(showConfirmDelete = true) }
+                }
+            }
+
+            ExerciseEditorAction.OnDeleteConfirm -> {
+                _state.update { it.copy(showConfirmDelete = false) }
+                onDeleteExercise()
+            }
+
+            ExerciseEditorAction.OnDeleteCancel -> {
+                _state.update { it.copy(showConfirmDelete = false) }
+            }
+
             ExerciseEditorAction.OnDismissRequest -> {
                 //tutaj trzeba sprawdzić czy wprowadzono jakieś zmiany, i jeśli tak, to dodać komunikat/ostrzeżenie
                 if (_state.value.isDirty) {
@@ -288,16 +307,26 @@ class ExerciseEditorViewModel(
 
         viewModelScope.launch {
             try {
-                val imagePath = prepareFiles(validated)
+                val saveResult = persistExerciseImageUpdate(
+                    storageSupport = storageSupport,
+                    originalImagePath = validated.exercise.originalImagePath,
+                    selectedImagePath = validated.exercise.imagePath,
+                    imageChanged = validated.exercise.imageChanged,
+                    newFileName = "exe_${currentTimeMilliseconds()}.jpg",
+                ) { imagePath ->
+                    val updatedExercise = validated.exercise.copy(
+                        imagePath = imagePath,
+                        originalImagePath = imagePath,
+                        imageChanged = false
+                    )
+                    saveExercise(validated.copy(exercise = updatedExercise))
+                }
                 val updatedExercise = validated.exercise.copy(
-                    imagePath = imagePath,
-                    originalImagePath = imagePath,
+                    imagePath = saveResult.imagePath,
+                    originalImagePath = saveResult.imagePath,
                     imageChanged = false
                 )
-                val updated = validated.copy(
-                    exercise = updatedExercise
-                )
-                saveExercise(updated)
+                val updated = validated.copy(exercise = updatedExercise)
 
                 _state.update {
                     it.copy(
@@ -307,6 +336,13 @@ class ExerciseEditorViewModel(
                         isDirty = false
                     )
                 }
+                sendEvent(ExerciseEditorEvent.ShowMessage(Res.string.exercise_editor_save_success.asUiText()))
+                sendEvent(
+                    ExerciseEditorEvent.Completed(
+                        saveResult.savedValue,
+                        validated.exercise.exerciseId.isNew()
+                    )
+                )
 
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -325,55 +361,96 @@ class ExerciseEditorViewModel(
         }
     }
 
-    private suspend fun prepareFiles(validatedState: ExerciseEditorUiState): String? {
-        //obrazek
-        val finalPhoto =
-            if (validatedState.exercise.imageChanged) {
-                if (validatedState.exercise.imagePath == null) {
-                    //usunięcie obrazka
-                    validatedState.exercise.originalImagePath?.let {
-                        storageSupport.delete(it)
-                    }
-                    null
-                } else {
-                    //zmiana istniejącego obrazka
-                    val fname = "exe_" + currentTimeMilliseconds() + ".jpg"
-                    val savedFilePath = storageSupport.copyTmpToFinal(
-                        fromPath = validatedState.exercise.imagePath,
-                        toFilename = fname
+    private suspend fun saveExercise(validatedState: ExerciseEditorUiState) =
+        repository.saveCustomExercise(validatedState.exercise.toDomain())
+
+    private fun onDeleteExercise() {
+        val customId = _state.value.exercise.exerciseId as? ExerciseId.Custom
+        if (customId == null || customId.isNew()) return
+
+        viewModelScope.launch {
+            try {
+                repository.deleteCustomExercise(customId)
+                val imagePath = _state.value.exercise.originalImagePath ?: _state.value.exercise.imagePath
+                if (imagePath != null) {
+                    deleteExerciseImageSafely(
+                        storageSupport = storageSupport,
+                        path = imagePath,
+                        failureMessage = "Failed to delete exercise image on deletion",
                     )
-                    try {
-                        validatedState.exercise.originalImagePath?.let {
-                            storageSupport.delete(it)
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        // log only — nie przerywaj save
-                        Log.e(TAG, "Failed to delete previous exercise image", e)
-                    }
-                    savedFilePath
                 }
-            } else {
-                validatedState.exercise.originalImagePath
+                sendEvent(ExerciseEditorEvent.ShowMessage(Res.string.exercise_editor_delete_success.asUiText()))
+                sendEvent(ExerciseEditorEvent.Deleted(customId))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Delete custom exercise failed", e)
+                sendEvent(
+                    ExerciseEditorEvent.ShowError(
+                        Res.string.exercise_editor_delete_failed.asUiText(
+                            exceptionToString(e)
+                        )
+                    )
+                )
             }
-        return finalPhoto
+        }
     }
 
-    private suspend fun saveExercise(validatedState: ExerciseEditorUiState) {
-        val customExercise = validatedState.exercise.toDomain()
-        val savedExerciseId = repository.saveCustomExercise(customExercise)
-        println("Saved as : $savedExerciseId")
-        //messageCoordinator.success(Res.string.exercise_editor_save_success.asUiText())
-        sendEvent(ExerciseEditorEvent.ShowMessage(Res.string.exercise_editor_save_success.asUiText()))
-        //exerciseCoordinator.exerciseCreated(savedExerciseId)
-        sendEvent(
-            ExerciseEditorEvent.Completed(
-                savedExerciseId,
-                validatedState.exercise.exerciseId.isNew()
+}
+
+internal data class ExerciseImageUpdateResult<T>(
+    val imagePath: String?,
+    val savedValue: T,
+)
+
+internal suspend fun <T> persistExerciseImageUpdate(
+    storageSupport: StorageSupport,
+    originalImagePath: String?,
+    selectedImagePath: String?,
+    imageChanged: Boolean,
+    newFileName: String,
+    persist: suspend (String?) -> T,
+): ExerciseImageUpdateResult<T> {
+    val newImagePath = when {
+        !imageChanged -> originalImagePath
+        selectedImagePath == null -> null
+        else -> storageSupport.copyTmpToFinal(selectedImagePath, newFileName)
+    }
+
+    val savedValue = try {
+        persist(newImagePath)
+    } catch (e: Exception) {
+        if (newImagePath != null && newImagePath != originalImagePath) {
+            deleteExerciseImageSafely(
+                storageSupport,
+                newImagePath,
+                "Failed to delete uncommitted exercise image",
             )
+        }
+        throw e
+    }
+
+    if (originalImagePath != null && originalImagePath != newImagePath) {
+        deleteExerciseImageSafely(
+            storageSupport,
+            originalImagePath,
+            "Failed to delete previous exercise image",
         )
     }
 
+    return ExerciseImageUpdateResult(newImagePath, savedValue)
+}
+
+private suspend fun deleteExerciseImageSafely(
+    storageSupport: StorageSupport,
+    path: String,
+    failureMessage: String,
+) = withContext(NonCancellable) {
+    try {
+        storageSupport.delete(path)
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Log.e(EXERCISE_EDITOR_TAG, failureMessage, e)
+    }
 }
 
 internal fun validateExerciseEditorState(state: ExerciseEditorUiState): ExerciseEditorUiState {

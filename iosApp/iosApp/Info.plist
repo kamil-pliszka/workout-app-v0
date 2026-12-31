@@ -6,5 +6,7 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
     <string>App needs camera access</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+    <string>App needs access to your photo library to let you select exercise images</string>
 </dict>
 </plist>

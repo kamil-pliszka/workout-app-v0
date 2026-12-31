@@ -34,6 +34,7 @@
 ## Logowanie, błędy i język
 - Używaj `com.pl.myworkoutapp.core.Log`, nie dodawaj nowych `println(...)`.
 - W blokach `try/catch` w korutynach zawsze przepuszczaj `CancellationException`.
+- `TODO()` jest celowo używane do oznaczania niezaimplementowanych funkcjonalności w tej wersji developerskiej. Nie łap i nie ukrywaj rzucanych przez nie wyjątków — docelowo mają one natychmiast zatrzymać aplikację po dojściu do niezaimplementowanej ścieżki, zamiast maskować brak implementacji przez logowanie lub zastępcze zachowanie.
 - Komunikaty dla użytkownika modeluj przez `UiText` i zasoby stringów EN/PL, a globalne błędy/sukcesy przekazuj przez `MessageCoordinator`.
 
 ## Testy

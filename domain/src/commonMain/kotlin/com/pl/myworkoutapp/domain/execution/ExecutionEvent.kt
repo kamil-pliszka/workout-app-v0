@@ -22,6 +22,15 @@ sealed interface ExecutionEvent {
         val weightKg: Double,
     ) : ExecutionEvent
 
+    data class ExerciseSkipped(
+        val sessionId: Long,
+        val exercise: Exercise,
+        val quantity: Quantity,
+        val at: Instant,
+        val progress: Float,
+        val weightKg: Double,
+    ) : ExecutionEvent
+
     /**
      * Zdarzenie informujące o zakończeniu całej sesji treningowej.
      */

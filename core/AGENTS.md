@@ -28,7 +28,7 @@
 - `currentTimeMilliseconds()` korzysta ze wspólnego `Clock.System` i zwraca epoch milliseconds. Używaj tej funkcji, gdy potrzebny jest zgodny między platformami znacznik czasu w milisekundach.
 - `associateByUnique` i `safeCollectToMap` tworzą mapę z elementów i zgłaszają błąd przy powtórzonym kluczu; nie zastępuj ich wersją, która po cichu nadpisuje duplikaty, gdy unikalność jest wymagana.
 - `exceptionToString()` zwraca komunikat wyjątku, w przeciwnym razie nazwę klasy jego przyczyny, a gdy jej brak — pusty tekst. Nie traktuj tej funkcji jako pełnego raportu diagnostycznego ani zamiennika logowania wyjątku.
-- `Constants` zawiera nazwę pliku zdjęcia profilu oraz `DELETE_DB_ON_STARTUP` (obecnie `false`, oznaczone jako ustawienie deweloperskie). `AppBuildInfo` zawiera obecnie stałe placeholdery `VERSION_HASH` i `VERSION_EPOCH`; nie zakładaj, że są dynamicznie generowane. `ContentBytes` opakowuje `ByteArray`, a jego `toString()` ujawnia tylko rozmiar.
+- `Constants` zawiera nazwę pliku zdjęcia profilu oraz `DELETE_DB_ON_STARTUP` (obecnie `false`, oznaczone jako ustawienie deweloperskie). `AppBuildInfo` jest generowane przez zadanie `generateAppBuildInfo` w `core/build.gradle.kts`; udostępnia skrót commita i jego czas w formacie epoch seconds. W środowisku bez dostępnego Git używa wartości awaryjnych `nogit` i `0`. `ContentBytes` opakowuje `ByteArray`, a jego `toString()` ujawnia tylko rozmiar.
 
 ## Błędy i wyjątki
 
@@ -58,7 +58,7 @@ Nie ma obecnie testów ani katalogów `commonTest`/platformowych dla `:core`, a 
 - Nie odwołuj się do Android API z `commonMain`; używaj źródeł platformowych dla implementacji Android/iOS/JVM.
 - Nie polegaj na dokładnie identycznym wyniku `StringComparator` ani formacie kodu języka na wszystkich platformach.
 - Nie po cichu nadpisuj duplikatów w miejscach, w których używane są `associateByUnique` lub `safeCollectToMap`.
-- Nie traktuj `exceptionToString()` jako pełnego stack trace ani placeholderów `AppBuildInfo` jako aktualnych danych o kompilacji.
+- Nie traktuj `exceptionToString()` jako pełnego stack trace. `AppBuildInfo` jest generowane podczas budowania i w środowisku bez Git może zawierać wartości awaryjne.
 - Nie kopiuj z innych projektów zależności ani architektury, których nie ma w tym repozytorium.
 
 ## Przykłady istniejących implementacji

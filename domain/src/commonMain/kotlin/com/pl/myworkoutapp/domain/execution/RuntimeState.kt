@@ -43,7 +43,8 @@ data class RestState(
  * Trening wstrzymany (pauza). Pamięta stan sprzed pauzy, do którego wraca po wznowieniu.
  */
 data class PausedState(
-    val previous: RunningState
+    val previous: RunningState,
+    val pausedAt: Instant,
 ) : RuntimeState
 
 /**

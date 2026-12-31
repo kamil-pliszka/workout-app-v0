@@ -20,6 +20,8 @@ import kotlin.time.Instant
 class ExecutionReducerTest {
 
     private val reducer = ExecutionReducer()
+    private val stateMachine = ExecutionStateMachine()
+    private val now = Instant.fromEpochSeconds(100)
 
     @Test
     fun entryTick_withOutOfBoundsHighStartStepIndex_fallsBackToZero() {
@@ -32,7 +34,7 @@ class ExecutionReducerTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = 99)
         )
 
-        val result = reducer.reduce(runtime, ExecutionAction.Tick)
+        val result = reducer.reduce(runtime, ExecutionAction.Tick, now)
 
         val state = assertIs<ExerciseState>(result.state)
         assertEquals(0, state.stepIndex)
@@ -50,7 +52,7 @@ class ExecutionReducerTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = -3)
         )
 
-        val result = reducer.reduce(runtime, ExecutionAction.Tick)
+        val result = reducer.reduce(runtime, ExecutionAction.Tick, now)
 
         val state = assertIs<ExerciseState>(result.state)
         assertEquals(0, state.stepIndex)
@@ -69,7 +71,7 @@ class ExecutionReducerTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = 2)
         )
 
-        val result = reducer.reduce(runtime, ExecutionAction.Tick)
+        val result = reducer.reduce(runtime, ExecutionAction.Tick, now)
 
         val state = assertIs<ExerciseState>(result.state)
         assertEquals(2, state.stepIndex)
@@ -83,9 +85,22 @@ class ExecutionReducerTest {
             state = EntryState(remainingSeconds = 1, startStepIndex = 3)
         )
 
-        val result = reducer.reduce(runtime, ExecutionAction.Tick)
+        val result = reducer.reduce(runtime, ExecutionAction.Tick, now)
 
         assertIs<FinishedState>(result.state)
+    }
+
+    @Test
+    fun reducer_delegatesEquivalentActionToStateMachine() {
+        val runtime = runtime(
+            steps = listOf(exerciseStep(id = 1L, durationSeconds = 30)),
+            state = EntryState(remainingSeconds = 1, startStepIndex = 0)
+        )
+
+        val reducerResult = reducer.reduce(runtime, ExecutionAction.Tick, now)
+        val machineResult = stateMachine.transition(runtime, ExecutionCommand.Tick, now)
+
+        assertEquals(machineResult, reducerResult)
     }
 
     private fun exerciseStep(

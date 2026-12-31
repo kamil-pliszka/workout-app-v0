@@ -8,7 +8,9 @@ import com.pl.myworkoutapp.core.Log
 import com.pl.myworkoutapp.core.exceptionToString
 import com.pl.myworkoutapp.domain.AppSettingRepository
 import com.pl.myworkoutapp.domain.StorageSupport
+import com.pl.myworkoutapp.domain.WorkoutRepository
 import com.pl.myworkoutapp.domain.model.user.Gender
+import com.pl.myworkoutapp.domain.model.user.Settings
 import com.pl.myworkoutapp.domain.model.user.UserProfile
 import com.pl.myworkoutapp.ui.app.AppStateHolder
 import com.pl.myworkoutapp.ui.common.UiText
@@ -25,6 +27,7 @@ import kotlin.time.Instant
 
 class SettingsViewModel(
     private val repository: AppSettingRepository,
+    private val workoutRepository: WorkoutRepository,
     private val storageSupport: StorageSupport,
     private val appStateHolder: AppStateHolder,
 ) : ViewModel() {
@@ -40,6 +43,7 @@ class SettingsViewModel(
     init {
         observeLang()
         observeProfile()
+        observeSettings()
     }
 
     private fun prepareInitialState(): SettingsUiState {
@@ -80,6 +84,20 @@ class SettingsViewModel(
                 _state.update { it.withProfile(profile) }
             }
             .onStart { _state.update { it.copy(isLoading = true) } }
+            .launchIn(viewModelScope)
+    }
+
+    private fun observeSettings() {
+        repository.settingsFlow
+            .onEach { settings ->
+                _state.update {
+                    it.copy(
+                        exerciseRest = settings.exerciseRest.toString(),
+                        circuitRest = settings.circuitRest.toString(),
+                        isSettingsDirty = false,
+                    )
+                }
+            }
             .launchIn(viewModelScope)
     }
 
@@ -148,18 +166,87 @@ class SettingsViewModel(
             SettingsAction.OnSaveProfile -> {
                 saveProfile()
             }
+
+            is SettingsAction.OnExerciseRestChange -> {
+                _state.update {
+                    it.copy(exerciseRest = action.value, isSettingsDirty = true)
+                }
+            }
+
+            is SettingsAction.OnCircuitRestChange -> {
+                _state.update {
+                    it.copy(circuitRest = action.value, isSettingsDirty = true)
+                }
+            }
+
+            SettingsAction.OnSaveSettings -> {
+                saveSettings()
+            }
+        }
+    }
+
+    private fun saveSettings() {
+        viewModelScope.launch {
+            val state = state.value
+            val settings = parseRestSettings(
+                exerciseRest = state.exerciseRest,
+                circuitRest = state.circuitRest,
+            )
+            if (settings == null) {
+                _events.send(SettingsEvent.ShowError(Res.string.settings_rest_error.asUiText()))
+                return@launch
+            }
+
+            try {
+                _state.update { it.copy(isSavingSettings = true) }
+                repository.saveSettings(settings)
+                _state.update { it.copy(isSettingsDirty = false) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Failed to save rest settings", e)
+                showExceptionAsMessage(e)
+            } finally {
+                _state.update { it.copy(isSavingSettings = false) }
+            }
         }
     }
 
     private fun processDeleteAllData() {
-        TODO()
-//        launchWithErrorHandling {
-//            withLoading {
-//                backupService.deleteAll()
-//                sendInfo(R.string.settings_delete_all_success)
-//                updateRestoreAvailability()
-//            }
-//        }
+        viewModelScope.launch {
+            val profilePhotoPath = state.value.photoPath
+            try {
+                _state.update { it.copy(isSaving = true) }
+                workoutRepository.clearAllData()
+                repository.clearAllSettings()
+                if (profilePhotoPath != null) {
+                    storageSupport.delete(profilePhotoPath)
+                }
+                storageSupport.cleanupTemporary()
+                _state.update {
+                    it.copy(
+                        isSaving = false,
+                        isDirty = false,
+                        isSettingsDirty = false,
+                        photoPath = null,
+                        tmpPhotoPath = null,
+                        name = "",
+                        weightKg = "",
+                        birthYear = "",
+                        gender = Gender.UNSPECIFIED,
+                        exerciseRest = Settings().exerciseRest.toString(),
+                        circuitRest = Settings().circuitRest.toString(),
+                    )
+                }
+                _events.send(
+                    SettingsEvent.ShowMessage(Res.string.settings_delete_all_data_success.asUiText())
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _state.update { it.copy(isSaving = false) }
+                Log.e(TAG, "Failed to delete all application data", e)
+                showExceptionAsMessage(e)
+            }
+        }
     }
 
     private fun setLanguage(tag: String) {
@@ -253,6 +340,26 @@ class SettingsViewModel(
         )
     }
 
+}
+
+internal fun parseRestSettings(
+    exerciseRest: String,
+    circuitRest: String,
+): Settings? {
+    val exerciseRestSeconds = exerciseRest.toIntOrNull()
+    val circuitRestSeconds = circuitRest.toIntOrNull()
+    if (
+        exerciseRestSeconds == null ||
+        circuitRestSeconds == null ||
+        exerciseRestSeconds < 0 ||
+        circuitRestSeconds < 0
+    ) {
+        return null
+    }
+    return Settings(
+        exerciseRest = exerciseRestSeconds,
+        circuitRest = circuitRestSeconds,
+    )
 }
 
 internal const val MIN_WEIGHT_KG = 20f

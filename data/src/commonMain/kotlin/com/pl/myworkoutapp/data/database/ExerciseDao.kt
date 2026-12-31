@@ -23,6 +23,9 @@ interface ExerciseDao {
     @Query("DELETE FROM CustomExerciseEntity WHERE id = :id")
     suspend fun deleteExerciseById(id: Long)
 
+    @Query("DELETE FROM CustomExerciseEntity")
+    suspend fun deleteAllExercises()
+
     @Insert//(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(exercise: CustomExerciseEntity): Long
 

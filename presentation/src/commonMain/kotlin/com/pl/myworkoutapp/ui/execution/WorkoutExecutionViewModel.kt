@@ -47,7 +47,6 @@ class WorkoutExecutionViewModel(
     private val appSettingRepository: AppSettingRepository,
     private val engine: WorkoutExecutionEngine,//engine jest stanowy, nie jest singletonem
     private val executionSignalHandler: ExecutionSignalHandler,
-    private val persistenceHandler: ExecutionEventHandler,
     private val prepareWorkoutExecutionUC: PrepareWorkoutExecutionUseCase,
     private val executionRuntimeFactory: WorkoutExecutionRuntimeFactory
 ) : ViewModel() {
@@ -76,7 +75,7 @@ class WorkoutExecutionViewModel(
         appStateHolder.setThemeColor(PearlOpalGreen)
         appStateHolder.setWorkoutActive(true)
         observeEngineSignals()
-        observeEngineEvents()
+        observePersistenceErrors()
         loadWorkoutFromParam()
     }
 
@@ -97,17 +96,12 @@ class WorkoutExecutionViewModel(
         }
     }
 
-    private fun observeEngineEvents() {
+    private fun observePersistenceErrors() {
         viewModelScope.launch {
-            engine.events.collect { event ->
-                try {
-                    persistenceHandler.handle(event)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    Log.e(TAG, "Persistence failed", e)
-                    showExceptionAsMessage(e)
-                    sendEvent(WorkoutExecutionEvent.Close)
-                }
+            engine.persistenceErrors.collect { error ->
+                if (error is CancellationException) throw error
+                showExceptionAsMessage(error)
+                sendEvent(WorkoutExecutionEvent.Close)
             }
         }
     }
@@ -165,6 +159,7 @@ class WorkoutExecutionViewModel(
     private suspend fun loadWorkoutById(planId: PlanId?, workoutId: WorkoutId) {
         try {
             val weightKg = appSettingRepository.weightFlow.first()
+            val settings = appSettingRepository.settingsFlow.first()
             val preparation = prepareWorkoutExecutionUC.execute(
                 planId, workoutId, weightKg
             )
@@ -172,7 +167,8 @@ class WorkoutExecutionViewModel(
                 preparation.workout,
                 preparation.exercises,
                 preparation.session,
-                weightKg
+                weightKg,
+                settings,
             )
             engine.start(
                 initial = runtime,

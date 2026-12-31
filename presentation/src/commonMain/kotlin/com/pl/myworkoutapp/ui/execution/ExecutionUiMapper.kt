@@ -2,11 +2,21 @@ package com.pl.myworkoutapp.ui.execution
 
 import com.pl.myworkoutapp.domain.model.exercise.QuantityType
 import com.pl.myworkoutapp.domain.model.workout.WorkoutExercise
+import com.pl.myworkoutapp.domain.model.workout.WorkoutSession
 import com.pl.myworkoutapp.ui.common.asUiText
 import com.pl.myworkoutapp.ui.execution.WorkoutExecutionUiState.*
 import com.pl.myworkoutapp.domain.execution.*
+import com.pl.myworkoutapp.ui.exercises.qtyValueAsUiText
 import com.pl.myworkoutapp.ui.workouts.ExerciseUiItem
 import com.pl.myworkoutapp.ui.workouts.toUiBase
+import kotlin.math.roundToInt
+import myworkoutapplication.presentation.generated.resources.Res
+import myworkoutapplication.presentation.generated.resources.execution_entry_resume
+import myworkoutapplication.presentation.generated.resources.execution_entry_start
+import myworkoutapplication.presentation.generated.resources.execution_exercise_title
+import myworkoutapplication.presentation.generated.resources.execution_finished_title
+import myworkoutapplication.presentation.generated.resources.execution_paused_title
+import myworkoutapplication.presentation.generated.resources.execution_rest_title
 
 /**
  * Adapter:
@@ -45,9 +55,9 @@ fun WorkoutExecutionRuntime.toUiState(): WorkoutExecutionUiState {
     return when (stateValue) {
         is EntryState -> Entry(
             title = if (stateValue.startStepIndex == 0)
-                "zaczynamy naszą przygodę, powodzenia...".asUiText()
+                Res.string.execution_entry_start.asUiText()
             else
-                "wznawiamy trening...".asUiText(),
+                Res.string.execution_entry_resume.asUiText(),
             nextExercise = nextExercise,
             progress = progress,
             remainingSeconds = stateValue.remainingSeconds,
@@ -58,7 +68,7 @@ fun WorkoutExecutionRuntime.toUiState(): WorkoutExecutionUiState {
         is ExerciseState -> {
             val currentStep = requireNotNull(current as? ExecutionStep.ExerciseStep)
             Exercise(
-                title = "exe".asUiText(),//TODO
+                title = Res.string.execution_exercise_title.asUiText(),
                 currentExercise = requireNotNull(currentExercise),
                 nextExercise = nextExercise,
                 target = currentStep.toUiTarget(stateValue.targetState),
@@ -69,7 +79,7 @@ fun WorkoutExecutionRuntime.toUiState(): WorkoutExecutionUiState {
         }
 
         is RestState -> Rest(
-            title = "Odpoczyszasz..., a mógłbyś ćwiczyć '), dasz radę!!!".asUiText(),//TODO
+            title = Res.string.execution_rest_title.asUiText(),
             progress = progress,
             nextExercise = nextExercise,
             remainingSeconds = stateValue.remainingSeconds,
@@ -77,12 +87,10 @@ fun WorkoutExecutionRuntime.toUiState(): WorkoutExecutionUiState {
             canSkip = true,
         )
 
-        is FinishedState -> Finished(
-            title = "Udało się ukończyć !!!, Gratulacje, spaliłeś XXX kaloriii. Dupa w troki i następnym razem zrób szybciej i dokładniej".asUiText()
-        )
+        is FinishedState -> session.toFinishedUiState()
 
         is PausedState -> Paused(
-            title = "Nie dajesz rady??? Weź się w garść!!!".asUiText(),//TODO
+            title = Res.string.execution_paused_title.asUiText(),
             currentExercise = currentExercise,
             progress = progress
         )
@@ -90,7 +98,11 @@ fun WorkoutExecutionRuntime.toUiState(): WorkoutExecutionUiState {
 
 }
 
-//TODO - na razie tymczasowe rozwiazanie
+internal fun WorkoutSession.toFinishedUiState() = Finished(
+    title = Res.string.execution_finished_title.asUiText(),
+    caloriesBurned = calories.roundToInt(),
+)
+
 fun ExecutionStep.ExerciseStep.toUiExercise(): UiExercise = WorkoutExercise(
     exercise.id, quantity
 ).toUiBase(exercise).let { exeBase: ExerciseUiItem ->
@@ -98,7 +110,7 @@ fun ExecutionStep.ExerciseStep.toUiExercise(): UiExercise = WorkoutExercise(
         exerciseId = exeBase.exerciseId,
         title = exeBase.name,
         image = exeBase.image,
-        quantityLabel = exeBase.quantityValue.toString().asUiText(),//TODO
+        quantityLabel = exeBase.quantityValue.qtyValueAsUiText(exeBase.quantityType),
     )
 }
 

@@ -15,6 +15,21 @@ import kotlin.test.assertNull
 class SettingsProfileValidationTest {
 
     @Test
+    fun parseRestSettings_acceptsZeroAndCustomValues() {
+        val settings = parseRestSettings("0", "45")
+
+        assertEquals(0, settings?.exerciseRest)
+        assertEquals(45, settings?.circuitRest)
+    }
+
+    @Test
+    fun parseRestSettings_rejectsNegativeAndNonNumericValues() {
+        assertNull(parseRestSettings("-1", "45"))
+        assertNull(parseRestSettings("12", "abc"))
+        assertNull(parseRestSettings("", "60"))
+    }
+
+    @Test
     fun withProfile_mapsBirthYearAndOtherFields() {
         val initial = SettingsUiState(isLoading = true, isDirty = true, tmpPhotoPath = "/tmp/a.jpg")
         val profile = UserProfile(

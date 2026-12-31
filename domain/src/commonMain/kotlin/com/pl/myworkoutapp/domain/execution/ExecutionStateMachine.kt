@@ -1,274 +1,315 @@
 package com.pl.myworkoutapp.domain.execution
 
 import com.pl.myworkoutapp.domain.model.exercise.QuantityType
-import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
 
 /**
- * Automat stanów sesji treningowej (Domain State Machine).
- * Odpowiada za czystą logikę przejść stanów w odpowiedzi na komendy.
- *
- * Czysty / deterministyczny / bez coroutine / bez efektów ubocznych.
+ * Automat stanów sesji treningowej. Wszystkie przejścia otrzymują chwilę
+ * z zewnątrz, dzięki czemu logika pozostaje deterministyczna.
  */
 class ExecutionStateMachine {
 
     fun transition(
         runtime: WorkoutExecutionRuntime,
-        command: ExecutionCommand
+        command: ExecutionCommand,
+        now: Instant,
     ): WorkoutExecutionRuntime {
-        return when (command) {
-            ExecutionCommand.Tick -> onTick(runtime)
-
-            ExecutionCommand.Skip -> onSkip(runtime)
-
-            ExecutionCommand.FinishExercise -> onFinishExercise(runtime)
-
-            ExecutionCommand.Pause -> onPause(runtime)
-
-            ExecutionCommand.Resume -> onResume(runtime)
+        val next = when (command) {
+            ExecutionCommand.Tick -> onTick(runtime, now)
+            ExecutionCommand.Skip -> onSkip(runtime, now)
+            ExecutionCommand.FinishExercise -> onFinishExercise(runtime, now)
+            ExecutionCommand.Pause -> onPause(runtime, now)
+            ExecutionCommand.Resume -> onResume(runtime, now)
         }
+        return next.copy(
+            progress = maxOf(
+                runtime.progress,
+                next.calculateProgress(),
+                completedExerciseProgress(runtime, next),
+            )
+        )
     }
 
-    // =========================================================
-    // Tick
-    // =========================================================
+    private fun completedExerciseProgress(
+        previous: WorkoutExecutionRuntime,
+        next: WorkoutExecutionRuntime,
+    ): Float {
+        val previousExercise = previous.state as? ExerciseState ?: return 0f
+        val nextExercise = next.state as? ExerciseState
+        val exerciseEnded = nextExercise == null ||
+            previousExercise.stepIndex != nextExercise.stepIndex ||
+            previousExercise.startTime != nextExercise.startTime
+        if (!exerciseEnded) return 0f
+
+        val exerciseCount = previous.plan.steps.count { it is ExecutionStep.ExerciseStep }
+        if (exerciseCount == 0) return 0f
+        val completedExercises = previous.plan.steps.countIndexedBefore(previousExercise.stepIndex + 1) {
+            it is ExecutionStep.ExerciseStep
+        }
+        return completedExercises.toFloat() / exerciseCount
+    }
 
     private fun onTick(
-        runtime: WorkoutExecutionRuntime
+        runtime: WorkoutExecutionRuntime,
+        now: Instant,
     ): WorkoutExecutionRuntime {
+        val active = runtime.state as? RunningState ?: return runtime
+        val stepIndex = active.stepIndexOrNull()
+        val countdownCompletesOnTick =
+            (active as? ExerciseState)?.targetState.let { target ->
+                target is ExerciseTargetState.Countdown && target.remainingSeconds <= 1
+            }
+        if (stepIndex != null && !countdownCompletesOnTick) {
+            expiredAmrapAt(runtime, stepIndex, now)?.let { loop ->
+                return exitAmrap(runtime, loop, now)
+            }
+        }
 
-        return when (val state = runtime.state) {
-
-            // =====================================================
-            // INTRO
-            // =====================================================
-
+        return when (val state = active) {
             is EntryState -> {
                 if (state.remainingSeconds <= 1) {
-                    startWorkout(runtime, state.startStepIndex)
+                    startWorkout(runtime, state.startStepIndex, now)
                 } else {
-                    runtime.copy(
-                        state = state.copy(
-                            remainingSeconds = state.remainingSeconds - 1
-                        )
-                    )
+                    runtime.copy(state = state.copy(remainingSeconds = state.remainingSeconds - 1))
                 }
             }
-
-            // =====================================================
-            // EXERCISE
-            // =====================================================
-
             is ExerciseState -> {
+                val step = runtime.plan.steps.getOrNull(state.stepIndex) as? ExecutionStep.ExerciseStep
+                    ?: return runtime
                 when (val target = state.targetState) {
                     is ExerciseTargetState.Countdown -> {
-                        if (target.remainingSeconds <= 1) {
-                            moveNext(runtime)
+                        if (
+                            target.remainingSeconds <= 1 ||
+                            step.intervalSeconds?.let { hasElapsed(state.startTime, it, now) } == true
+                        ) {
+                            moveNext(runtime, now)
                         } else {
                             runtime.copy(
                                 state = state.copy(
                                     targetState = target.copy(
-                                        remainingSeconds =
-                                            target.remainingSeconds - 1
+                                        remainingSeconds = target.remainingSeconds - 1
                                     )
                                 )
                             )
                         }
                     }
                     is ExerciseTargetState.Stopwatch -> {
-                        runtime.copy(
-                            state = state.copy(
-                                targetState = target.copy(
-                                    elapsedSeconds =
-                                        target.elapsedSeconds + 1
+                        if (step.intervalSeconds?.let { hasElapsed(state.startTime, it, now) } == true) {
+                            moveNext(runtime, now)
+                        } else {
+                            runtime.copy(
+                                state = state.copy(
+                                    targetState = target.copy(elapsedSeconds = target.elapsedSeconds + 1)
                                 )
                             )
-                        )
+                        }
                     }
                     is ExerciseTargetState.Manual -> {
-                        // Tick nic nie robi
-                        runtime
+                        if (step.intervalSeconds?.let { hasElapsed(state.startTime, it, now) } == true) {
+                            moveNext(runtime, now)
+                        } else {
+                            runtime
+                        }
                     }
                 }
             }
             is RestState -> {
                 if (state.remainingSeconds <= 1) {
-                    moveNext(runtime)
+                    moveNext(runtime, now)
                 } else {
-                    runtime.copy(
-                        state = state.copy(
-                            remainingSeconds =
-                                state.remainingSeconds - 1
-                        )
-                    )
+                    runtime.copy(state = state.copy(remainingSeconds = state.remainingSeconds - 1))
                 }
-            }
-            is PausedState -> {// Tick ignorowany
-                runtime
-            }
-            FinishedState -> {
-                runtime
             }
         }
     }
 
-    // =========================================================
-    // Commands
-    // =========================================================
-
     private fun onFinishExercise(
-        runtime: WorkoutExecutionRuntime
+        runtime: WorkoutExecutionRuntime,
+        now: Instant,
     ): WorkoutExecutionRuntime {
-        return when (runtime.state) {
-            is ExerciseState -> {
-                moveNext(runtime)
-            }
-            else -> {
-                runtime
-            }
+        val state = runtime.state as? ExerciseState ?: return runtime
+        expiredAmrapAt(runtime, state.stepIndex, now)?.let { loop ->
+            return exitAmrap(runtime, loop, now)
         }
+        return moveNext(runtime, now)
     }
 
     private fun onSkip(
-        runtime: WorkoutExecutionRuntime
-    ): WorkoutExecutionRuntime {
-        return when (runtime.state) {
-            is EntryState -> {
-                startWorkout(runtime)
-            }
-            is ExerciseState -> {
-                moveNext(runtime)
-            }
-            is RestState -> {
-                moveNext(runtime)
-            }
-            is PausedState -> {//ignore
-                runtime
-            }
-            FinishedState -> {//ignore
-                runtime
-            }
-        }
+        runtime: WorkoutExecutionRuntime,
+        now: Instant,
+    ): WorkoutExecutionRuntime = when (val state = runtime.state) {
+        is EntryState -> startWorkout(runtime, state.startStepIndex, now)
+        is ExerciseState, is RestState -> moveNext(runtime, now)
+        is PausedState, FinishedState -> runtime
     }
 
     private fun onPause(
-        runtime: WorkoutExecutionRuntime
+        runtime: WorkoutExecutionRuntime,
+        now: Instant,
     ): WorkoutExecutionRuntime {
         val active = runtime.state as? RunningState ?: return runtime
-        return runtime.copy(
-            state = PausedState(active)
-        )
+        return runtime.copy(state = PausedState(active, pausedAt = now))
     }
 
     private fun onResume(
-        runtime: WorkoutExecutionRuntime
+        runtime: WorkoutExecutionRuntime,
+        now: Instant,
     ): WorkoutExecutionRuntime {
         val paused = runtime.state as? PausedState ?: return runtime
+        val pausedDuration = (now - paused.pausedAt).coerceAtLeast(Duration.ZERO)
+        val resumedState = when (val previous = paused.previous) {
+            is ExerciseState -> previous.copy(startTime = previous.startTime + pausedDuration)
+            else -> previous
+        }
         return runtime.copy(
-            state = paused.previous
+            state = resumedState,
+            amrapStartedAt = runtime.amrapStartedAt.mapValues { (_, startedAt) ->
+                startedAt + pausedDuration
+            }
         )
     }
-
-    // =========================================================
-    // Navigation
-    // =========================================================
 
     private fun startWorkout(
         runtime: WorkoutExecutionRuntime,
-        startIndex: Int = 0
+        startIndex: Int,
+        now: Instant,
     ): WorkoutExecutionRuntime {
         val safeStartIndex = startIndex.takeIf { it in runtime.plan.steps.indices } ?: 0
-        val step = runtime.plan.steps.getOrNull(safeStartIndex)
-        return if (step == null) {
-            runtime.copy(
-                state = FinishedState
-            )
-        } else {
-            runtime.copy(
-                state = createStateForStep(
-                    stepIndex = safeStartIndex,
-                    step = step
-                )
-            )
-        }
+        return enterStep(runtime, safeStartIndex, now)
     }
 
     private fun moveNext(
-        runtime: WorkoutExecutionRuntime
+        runtime: WorkoutExecutionRuntime,
+        now: Instant,
     ): WorkoutExecutionRuntime {
-
-        val currentState = runtime.state
-
-        val currentIndex = when (currentState) {
-            is ExerciseState -> currentState.stepIndex
-            is RestState -> currentState.stepIndex
-            is PausedState -> {
-                when (val previous = currentState.previous) {
-                    is ExerciseState -> previous.stepIndex
-                    is RestState -> previous.stepIndex
-                    is EntryState -> -1
-                }
-            }
-            is EntryState -> -1
-            FinishedState -> {
-                return runtime
-            }
+        val currentIndex = when (val state = runtime.state) {
+            is ExerciseState -> state.stepIndex
+            is RestState -> state.stepIndex
+            is PausedState -> state.previous.stepIndexOrNull() ?: return runtime
+            is EntryState -> return startWorkout(runtime, state.startStepIndex, now)
+            FinishedState -> return runtime
         }
-
-        val nextIndex = currentIndex + 1
-
-        if (nextIndex >= runtime.plan.steps.size) {
-
-            return runtime.copy(
-                state = FinishedState
-            )
-        }
-
-        val nextStep = runtime.plan.steps[nextIndex]
-
-        return runtime.copy(
-            state = createStateForStep(
-                stepIndex = nextIndex,
-                step = nextStep
-            )
-        )
+        return advanceFromStep(runtime, currentIndex, now)
     }
 
-    private fun createStateForStep(
+    private fun advanceFromStep(
+        runtime: WorkoutExecutionRuntime,
+        completedStepIndex: Int,
+        now: Instant,
+    ): WorkoutExecutionRuntime {
+        expiredAmrapAt(runtime, completedStepIndex, now)?.let { loop ->
+            return exitAmrap(runtime, loop, now)
+        }
+        val endingLoop = runtime.plan.amrapLoops.firstOrNull {
+            it.endStepIndex == completedStepIndex
+        }
+        if (endingLoop != null) {
+            val startedAt = runtime.amrapStartedAt[endingLoop.startStepIndex] ?: now
+            if (!hasElapsed(startedAt, endingLoop.durationSeconds, now)) {
+                return enterStep(runtime, endingLoop.startStepIndex, now)
+            }
+            val withoutLoop = runtime.copy(
+                amrapStartedAt = runtime.amrapStartedAt - endingLoop.startStepIndex
+            )
+            return enterStep(withoutLoop, endingLoop.endStepIndex + 1, now)
+        }
+        return enterStep(runtime, completedStepIndex + 1, now)
+    }
+
+    private fun enterStep(
+        runtime: WorkoutExecutionRuntime,
         stepIndex: Int,
-        step: ExecutionStep
-    ): RunningState {
-        return when (step) {
-            is ExecutionStep.ExerciseStep -> {
-                ExerciseState(
+        now: Instant,
+    ): WorkoutExecutionRuntime {
+        if (stepIndex !in runtime.plan.steps.indices) {
+            return runtime.copy(state = FinishedState)
+        }
+        val withActiveLoops = runtime.copy(
+            amrapStartedAt = runtime.plan.amrapLoops
+                .filter { stepIndex in it.startStepIndex..it.endStepIndex }
+                .fold(runtime.amrapStartedAt) { startedAt, loop ->
+                    if (loop.startStepIndex in startedAt) startedAt
+                    else startedAt + (loop.startStepIndex to now)
+                }
+        )
+        return when (val step = withActiveLoops.plan.steps[stepIndex]) {
+            is ExecutionStep.ExerciseStep -> withActiveLoops.copy(
+                state = ExerciseState(
                     stepIndex = stepIndex,
                     targetState = createExerciseTargetState(step),
-                    startTime = Clock.System.now(),
+                    startTime = now,
                 )
-            }
+            )
             is ExecutionStep.RestStep -> {
-
-                RestState(
-                    stepIndex = stepIndex,
-                    remainingSeconds = step.durationSeconds
+                val remaining = intervalRestRemaining(
+                    runtime = withActiveLoops,
+                    restStepIndex = stepIndex,
+                    restStep = step,
+                    now = now,
                 )
+                if (remaining <= 0) {
+                    advanceFromStep(withActiveLoops, stepIndex, now)
+                } else {
+                    withActiveLoops.copy(
+                        state = RestState(stepIndex = stepIndex, remainingSeconds = remaining)
+                    )
+                }
             }
         }
     }
+
+    private fun intervalRestRemaining(
+        runtime: WorkoutExecutionRuntime,
+        restStepIndex: Int,
+        restStep: ExecutionStep.RestStep,
+        now: Instant,
+    ): Int {
+        val intervalSeconds = restStep.intervalSeconds ?: return restStep.durationSeconds
+        val previousState = runtime.state.activeStateOrNull() as? ExerciseState
+        val previousStep = runtime.plan.steps.getOrNull(restStepIndex - 1) as? ExecutionStep.ExerciseStep
+        if (
+            previousState?.stepIndex != restStepIndex - 1 ||
+            previousStep?.intervalSeconds != intervalSeconds
+        ) {
+            return intervalSeconds
+        }
+        val elapsedSeconds = (now - previousState.startTime).inWholeSeconds.coerceAtLeast(0)
+        return (intervalSeconds.toLong() - elapsedSeconds).coerceAtLeast(0).toInt()
+    }
+
+    private fun exitAmrap(
+        runtime: WorkoutExecutionRuntime,
+        loop: AmrapLoop,
+        now: Instant,
+    ): WorkoutExecutionRuntime {
+        val withoutLoop = runtime.copy(
+            amrapStartedAt = runtime.amrapStartedAt - loop.startStepIndex
+        )
+        return enterStep(withoutLoop, loop.endStepIndex + 1, now)
+    }
+
+    private fun expiredAmrapAt(
+        runtime: WorkoutExecutionRuntime,
+        stepIndex: Int,
+        now: Instant,
+    ): AmrapLoop? {
+        val loop = runtime.plan.amrapLoops.firstOrNull {
+            stepIndex in it.startStepIndex..it.endStepIndex
+        } ?: return null
+        val startedAt = runtime.amrapStartedAt[loop.startStepIndex] ?: return null
+        return loop.takeIf { hasElapsed(startedAt, it.durationSeconds, now) }
+    }
+
+    private fun hasElapsed(startTime: Instant, seconds: Int, now: Instant): Boolean =
+        (now - startTime).inWholeSeconds >= seconds.toLong()
 
     private fun createExerciseTargetState(
         step: ExecutionStep.ExerciseStep
-    ): ExerciseTargetState {
-        return when (step.quantity.type) {
-            QuantityType.DURATION -> {
-                ExerciseTargetState.Countdown(
-                    remainingSeconds = step.quantity.value
-                )
-            }
-            QuantityType.REPS,
-            QuantityType.REPS_PER_SIDE,
-            QuantityType.DISTANCE -> {
-                ExerciseTargetState.Manual
-            }
-        }
+    ): ExerciseTargetState = when (step.quantity.type) {
+        QuantityType.DURATION -> ExerciseTargetState.Countdown(step.quantity.value)
+        QuantityType.REPS,
+        QuantityType.REPS_PER_SIDE,
+        QuantityType.DISTANCE -> ExerciseTargetState.Manual
     }
 }

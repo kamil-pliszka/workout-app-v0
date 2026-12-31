@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -12,12 +13,12 @@ import com.pl.myworkoutapp.domain.model.exercise.BuiltInExerciseId
 import com.pl.myworkoutapp.domain.model.exercise.asExerciseId
 import com.pl.myworkoutapp.ui.common.asUiImage
 import com.pl.myworkoutapp.ui.common.asUiText
+import com.pl.myworkoutapp.ui.components.UiImageComponent
 import com.pl.myworkoutapp.ui.execution.*
 import com.pl.myworkoutapp.ui.theme.AppTheme
 import com.pl.myworkoutapp.ui.theme.EurostileExt
-import myworkoutapplication.presentation.generated.resources.Res
-import myworkoutapplication.presentation.generated.resources.ic_push_up
-import myworkoutapplication.presentation.generated.resources.ic_squat
+import myworkoutapplication.presentation.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ExerciseView(
@@ -34,28 +35,33 @@ fun ExerciseView(
                 progress = { state.progress },
                 modifier = Modifier.fillMaxWidth().height(4.dp)
             )
-            Text("ExerciseView")
+            UiImageComponent(
+                modifier = Modifier.fillMaxWidth().height(220.dp),
+                contentDescription = state.currentExercise.title.asString(),
+                image = state.currentExercise.image,
+                contentScale = ContentScale.Fit,
+            )
             Text(state.title.asString())
+            Text(state.currentExercise.title.asString())
             when(state.target) {
                 is UiExerciseTarget.Distance -> {
-                    Text("Dystans: " + state.target.meters)
+                    Text(stringResource(Res.string.execution_distance, state.target.meters))
                 }
                 is UiExerciseTarget.Duration -> {
                     Text(
-                        text = "CZAS: ${state.target.remainingSeconds}",
+                        text = stringResource(Res.string.execution_time, state.target.remainingSeconds),
                         style = MaterialTheme.typography.bodyMedium,
                         fontFamily = EurostileExt,
                         fontSize = 32.sp,
                     )
                 }
                 is UiExerciseTarget.Reps -> {
-                    Text("Powtórzenia: " + state.target.reps)
+                    Text(stringResource(Res.string.execution_repetitions, state.target.reps))
                 }
             }
-            Text("${state.currentExercise.exerciseId}")
 
             state.nextExercise?.let {
-                Text("Next: ${it.exerciseId}")
+                Text(stringResource(Res.string.execution_next_exercise, it.title.asString()))
             }
 
             Row {
@@ -67,7 +73,7 @@ fun ExerciseView(
                         )
                     }
                 ) {
-                    Text("Finish")
+                    Text(stringResource(Res.string.execution_finish_exercise))
                 }
 
                 Button(
@@ -77,7 +83,7 @@ fun ExerciseView(
                         )
                     }
                 ) {
-                    Text("Pause")
+                    Text(stringResource(Res.string.execution_pause))
                 }
 
                 Button(
@@ -87,7 +93,7 @@ fun ExerciseView(
                         )
                     }
                 ) {
-                    Text("Skip")
+                    Text(stringResource(Res.string.execution_skip))
                 }
             }
         }

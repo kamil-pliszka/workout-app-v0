@@ -30,6 +30,7 @@ import com.pl.myworkoutapp.ui.common.KeepScreenController
 import com.pl.myworkoutapp.ui.common.MessageCoordinator
 import com.pl.myworkoutapp.ui.execution.WorkoutExecutionViewModel
 import com.pl.myworkoutapp.domain.execution.ExecutionEventHandler
+import com.pl.myworkoutapp.domain.execution.ExecutionEventProcessor
 import com.pl.myworkoutapp.domain.execution.ExecutionEventResolver
 import com.pl.myworkoutapp.domain.execution.ExecutionPlanBuilder
 import com.pl.myworkoutapp.domain.execution.ExecutionSignalHandler
@@ -58,6 +59,9 @@ import com.pl.myworkoutapp.domain.model.workout.tree.WorkoutTreeMutator
 import com.pl.myworkoutapp.domain.model.workout.tree.WorkoutTreeNormalizer
 import com.pl.myworkoutapp.domain.model.workout.tree.WorkoutTreePolicy
 import com.pl.myworkoutapp.ui.workouts.tree.WorkoutTreeMutationHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -68,6 +72,7 @@ import org.koin.dsl.module
 expect val platformModule: Module
 
 val sharedModule = module {
+    single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     singleOf(::AppStateHolder)
     singleOf(::WorkoutRepositoryImpl).bind<WorkoutRepository>()
 
@@ -125,7 +130,7 @@ val sharedModule = module {
     singleOf(::ExecutionSignalResolver)
     singleOf(::ExecutionEventResolver)
     singleOf(::ExecutionSignalHandler)
-    singleOf(::ExecutionEventHandler)
+    singleOf(::ExecutionEventHandler).bind<ExecutionEventProcessor>()
     singleOf(::WorkoutExecutionRuntimeFactory)
 
     //VM

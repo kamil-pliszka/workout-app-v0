@@ -17,6 +17,8 @@ interface WorkoutRepository {
 
     suspend fun getPlans(): List<TrainingPlan>
 
+    suspend fun clearAllData()
+
     suspend fun savePlan(plan: TrainingPlan)
 
     suspend fun insertSession(session: WorkoutSession) : WorkoutSession
@@ -31,6 +33,7 @@ interface WorkoutRepository {
     suspend fun saveCustomWorkout(customWorkout: CustomWorkout): WorkoutId.Custom
 
     suspend fun saveCustomExercise(customExercise: CustomExercise): ExerciseId.Custom
+    suspend fun deleteCustomExercise(id: ExerciseId.Custom)
     fun observeCustomExercises(): Flow<List<CustomExercise>>
     fun observeLatestBasedOn(builtinIds: Set<WorkoutId.BuiltIn>): Flow<List<CustomWorkout>>
     fun observeLatestBasedOnIds(builtinIds: Set<WorkoutId.BuiltIn>): Flow<List<WorkoutId.Custom>>

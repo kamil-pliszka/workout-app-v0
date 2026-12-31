@@ -13,6 +13,8 @@ import com.pl.myworkoutapp.ui.common.asUiText
 import com.pl.myworkoutapp.ui.execution.WorkoutExecutionAction
 import com.pl.myworkoutapp.ui.execution.WorkoutExecutionUiState
 import com.pl.myworkoutapp.ui.theme.AppTheme
+import myworkoutapplication.presentation.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FinishedView(
@@ -29,10 +31,8 @@ fun FinishedView(
                 progress = { 1f },
                 modifier = Modifier.fillMaxWidth().height(4.dp)
             )
-            Text("FinishedView")
-            Text("Workout finished")
-
             Text(state.title.asString())
+            Text(stringResource(Res.string.execution_calories_burned, state.caloriesBurned))
 
             Button(
                 onClick = {
@@ -41,7 +41,7 @@ fun FinishedView(
                     )
                 }
             ) {
-                Text("Close")
+                Text(stringResource(Res.string.btn_close))
             }
         }
     }
@@ -53,7 +53,8 @@ private fun FinishedViewPreview() {
     AppTheme {
         FinishedView(
             state = WorkoutExecutionUiState.Finished(
-                title = "FinishedView".asUiText(),
+                title = "Workout complete!".asUiText(),
+                caloriesBurned = 0,
             ),
             onAction = { }
         )

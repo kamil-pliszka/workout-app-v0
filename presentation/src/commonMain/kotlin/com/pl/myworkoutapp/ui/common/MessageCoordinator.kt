@@ -15,15 +15,11 @@ sealed interface UiMessage {
 class MessageCoordinator {
     private val _messages = MutableSharedFlow<UiMessage>(
         extraBufferCapacity = 10,
-        replay = 1
+        replay = 0
     )
     val messages = _messages.asSharedFlow()
 
     fun send(message: UiMessage) {
-//        _messages.tryEmit(message)
-//        check(_messages.tryEmit(message)) {
-//            "Failed to emit message event: $_messages"
-//        }
         if (!_messages.tryEmit(message)) {
             Log.e("MessageCoordinator", "Dropped message: $message")
         }

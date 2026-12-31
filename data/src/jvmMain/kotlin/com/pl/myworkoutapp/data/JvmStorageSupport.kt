@@ -53,7 +53,7 @@ class JvmStorageSupport : StorageSupport {
             finalFile.absolutePath
         }
 
-    override suspend fun delete(path: String) {
+    override suspend fun delete(path: String) = withContext(Dispatchers.IO) {
         val file = File(path)
         if (!file.delete()) {
             Log.e(TAG, "Cannot delete file: $path")

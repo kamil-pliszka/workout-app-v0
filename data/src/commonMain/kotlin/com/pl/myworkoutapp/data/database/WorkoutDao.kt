@@ -36,6 +36,30 @@ interface WorkoutDao {
     @Query("DELETE FROM CustomWorkoutItemEntity WHERE workoutId = :workoutId")
     suspend fun deleteItemsByWorkoutId(workoutId: Long): Int
 
+    @Query("DELETE FROM PerformedExerciseEntity")
+    suspend fun deleteAllPerformedExercises()
+
+    @Query("DELETE FROM WorkoutSessionEntity")
+    suspend fun deleteAllWorkoutSessions()
+
+    @Query("DELETE FROM CustomWorkoutItemEntity")
+    suspend fun deleteAllWorkoutItems()
+
+    @Query("DELETE FROM CustomWorkoutEntity")
+    suspend fun deleteAllWorkouts()
+
+    @Query("DELETE FROM CustomWorkoutPlanEntity")
+    suspend fun deleteAllWorkoutPlans()
+
+    @Transaction
+    suspend fun clearAllData() {
+        deleteAllPerformedExercises()
+        deleteAllWorkoutSessions()
+        deleteAllWorkoutItems()
+        deleteAllWorkouts()
+        deleteAllWorkoutPlans()
+    }
+
     @Query("SELECT * FROM CustomWorkoutItemEntity WHERE workoutId = :workoutId ORDER BY parentId, position")
     suspend fun getSortedItemsByWorkoutId(workoutId: Long): List<CustomWorkoutItemEntity>
 

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.*
 import com.pl.myworkoutapp.core.getSystemLanguage
 import com.pl.myworkoutapp.domain.AppSettingRepository
 import com.pl.myworkoutapp.domain.model.user.Gender
+import com.pl.myworkoutapp.domain.model.user.Settings
 import com.pl.myworkoutapp.domain.model.user.UserProfile
 import kotlinx.coroutines.flow.*
 
@@ -20,6 +21,8 @@ class AppSettingRepositoryImpl(
         private val WEIGHT_KEY = floatPreferencesKey("user_weight")
         private val BIRTH_YEAR_KEY = intPreferencesKey("user_birth_year")
         private val GENDER_KEY = stringPreferencesKey("user_gender")
+        private val EXERCISE_REST_KEY = intPreferencesKey("exercise_rest")
+        private val CIRCUIT_REST_KEY = intPreferencesKey("circuit_rest")
     }
 
     override val languageFlow: Flow<String> =
@@ -40,6 +43,17 @@ class AppSettingRepositoryImpl(
 
     override val weightFlow: Flow<Double> =
         userProfileFlow.map { it.weightKg?.toDouble() ?: 100.0 }.distinctUntilChanged()
+
+    override val settingsFlow: Flow<Settings> =
+        dataStore.data
+            .map { prefs ->
+                Settings(
+                    langTag = prefs[LANG_KEY],
+                    exerciseRest = prefs[EXERCISE_REST_KEY] ?: Settings().exerciseRest,
+                    circuitRest = prefs[CIRCUIT_REST_KEY] ?: Settings().circuitRest,
+                )
+            }
+            .distinctUntilChanged()
 
 
     //override suspend fun getLanguageOnce(): String = languageFlow.first()
@@ -68,6 +82,13 @@ class AppSettingRepositoryImpl(
             prefs.setOrRemove(WEIGHT_KEY, userProfile.weightKg)
             prefs.setOrRemove(BIRTH_YEAR_KEY, userProfile.birthYear)
             prefs.setOrRemove(GENDER_KEY, userProfile.gender?.name)
+        }
+    }
+
+    override suspend fun saveSettings(settings: Settings) {
+        dataStore.edit { prefs ->
+            prefs[EXERCISE_REST_KEY] = settings.exerciseRest
+            prefs[CIRCUIT_REST_KEY] = settings.circuitRest
         }
     }
 

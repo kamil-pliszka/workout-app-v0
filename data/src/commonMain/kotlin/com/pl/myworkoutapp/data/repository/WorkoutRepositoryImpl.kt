@@ -49,6 +49,11 @@ class WorkoutRepositoryImpl(
         return BuiltInTrainingPlansRegistry.getAll()
     }
 
+    override suspend fun clearAllData() = withContext(Dispatchers.IO) {
+        workoutDao.clearAllData()
+        exerciseDao.deleteAllExercises()
+    }
+
     override suspend fun savePlan(plan: TrainingPlan) {
         TODO("Not yet implemented")
     }
@@ -133,6 +138,10 @@ class WorkoutRepositoryImpl(
         } else { //update Custom
             return exerciseDao.updateExercise(customExercise.toEntity())
         }
+    }
+
+    override suspend fun deleteCustomExercise(id: ExerciseId.Custom) = withContext(Dispatchers.IO) {
+        exerciseDao.deleteExerciseById(id.toLong())
     }
 
     override fun observeCustomExercises(): Flow<List<CustomExercise>> =

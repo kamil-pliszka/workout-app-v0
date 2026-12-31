@@ -135,6 +135,42 @@ fun SettingsScreen(
                 )
             }
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.exerciseRest,
+                    onValueChange = { onAction(SettingsAction.OnExerciseRestChange(it)) },
+                    label = { Text(stringResource(Res.string.settings_exercise_rest)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = state.circuitRest,
+                    onValueChange = { onAction(SettingsAction.OnCircuitRestChange(it)) },
+                    label = { Text(stringResource(Res.string.settings_circuit_rest)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Button(
+                    onClick = { onAction(SettingsAction.OnSaveSettings) },
+                    enabled = state.isSettingsDirty && !state.isSavingSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (state.isSavingSettings) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(stringResource(Res.string.btn_save))
+                    }
+                }
+            }
+
             ListItem(
                 headlineContent = { Text(stringResource(Res.string.settings_backup_and_recovery)) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant)

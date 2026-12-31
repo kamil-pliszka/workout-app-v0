@@ -40,8 +40,7 @@ fun PlansScreen(
         PlanCard(
             plan = plan,
             onStartClick = { dayIndex ->
-                println("dayIndex = $dayIndex")
-                onAction(PlansAction.OnStartPlan(plan.id))
+                onAction(PlansAction.OnStartPlan(planId = plan.id, dayIndex = dayIndex))
             }
         )
     }

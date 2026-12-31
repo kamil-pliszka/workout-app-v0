@@ -3,6 +3,7 @@ package com.pl.myworkoutapp.domain.execution
 import com.pl.myworkoutapp.domain.model.exercise.Exercise
 import com.pl.myworkoutapp.domain.model.workout.Workout
 import com.pl.myworkoutapp.domain.model.workout.WorkoutSession
+import com.pl.myworkoutapp.domain.model.user.Settings
 
 /**
  * Tworzy początkowy stan runtime'u ([WorkoutExecutionRuntime]) dla sesji treningowej:
@@ -15,11 +16,13 @@ class WorkoutExecutionRuntimeFactory(
         workout: Workout,
         exercises: Set<Exercise>, //resolved exercises
         session: WorkoutSession,
-        weightKg: Double
+        weightKg: Double,
+        settings: Settings = Settings(),
     ): WorkoutExecutionRuntime {
         val executionPlan = planBuilder.build(
             workout,
-            exercises
+            exercises,
+            settings,
         )
         return WorkoutExecutionRuntime(
             workout = workout,
@@ -31,7 +34,8 @@ class WorkoutExecutionRuntimeFactory(
                     startStepIndex = session.currentStepIndex ?: 0
                 )
             },
-            weightKg = weightKg
+            weightKg = weightKg,
+            progress = session.progress,
         )
     }
 }

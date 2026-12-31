@@ -5,6 +5,8 @@ import com.pl.myworkoutapp.domain.model.exercise.*
 sealed interface ExerciseEditorAction {
     object OnDismissRequest : ExerciseEditorAction
     object OnDeleteAction : ExerciseEditorAction
+    object OnDeleteConfirm : ExerciseEditorAction
+    object OnDeleteCancel : ExerciseEditorAction
     object OnSaveAction : ExerciseEditorAction
     object OnScreenEntered : ExerciseEditorAction
     object OnScreenExited : ExerciseEditorAction
