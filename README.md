@@ -6,24 +6,26 @@ Aplikacja treningowa zbudowana w **Kotlin Multiplatform** i **Compose Multiplatf
 
 ## Struktura projektu
 
-Projekt składa się z dwóch modułów Gradle oraz hosta iOS:
+Kod jest podzielony na moduły hosta, warstwy Clean Architecture i cienkie hosty platformowe:
 
-- [:composeApp](./composeApp) (`androidKmpLibrary`) — cała logika współdzielona: domena, dane, UI (Compose Multiplatform + Material 3), DI (Koin), testy i zasoby.
-  - [commonMain](./composeApp/src/commonMain/kotlin/com/pl/myworkoutapp) — kod wspólny dla wszystkich platform (`core`, `data`, `domain`, `di`, `ui`).
-  - [composeResources](./composeApp/src/commonMain/composeResources) — zasoby UI, grafiki, fonty, opisy i tłumaczenia (`values` — EN, `values-pl` — PL).
-  - [androidMain](./composeApp/src/androidMain/kotlin), [iosMain](./composeApp/src/iosMain/kotlin), [jvmMain](./composeApp/src/jvmMain/kotlin) — implementacje specyficzne dla platform.
-  - [commonTest](./composeApp/src/commonTest/kotlin) — testy wspólne (`kotlin.test`).
-  - [schemas](./composeApp/schemas) — wyeksportowane schematy bazy danych Room.
+- [:composeApp](./composeApp) (`androidKmpLibrary`) — host KMP, `App()`, composition root Koin, konfiguracja platform i statyczny framework `ComposeApp`.
+- [:core](./core) — neutralne helpery, logowanie i współdzielone abstrakcje platformowe.
+- [:domain](./domain) — modele, kontrakty repozytoriów, use case'y, reguły biznesowe i silnik wykonania.
+- [:data](./data) — Room, DataStore, implementacje repozytoriów, mappery, adaptery oraz opisy ćwiczeń EN/PL (adapter obecnie korzysta z Compose Resources).
+  - [schemas](./data/schemas) — wyeksportowane schematy bazy Room.
+- [:presentation](./presentation) — Compose UI + Material 3, ViewModele, MVI, nawigacja ekranów i zasoby UI.
+  - [composeResources](./presentation/src/commonMain/composeResources) — grafiki, fonty, stringi oraz tłumaczenia (`values` — EN, `values-pl` — PL).
+  - [commonTest](./presentation/src/commonTest/kotlin) — testy wspólne UI/prezentacji (`kotlin.test`).
 - [:androidApp](./androidApp) (`android.application`) — cienki host Androida zawierający `WorkoutApplication`, `MainActivity`, `AndroidManifest.xml` i ikony aplikacji.
 - [iosApp](./iosApp/iosApp) — cienki host SwiftUI uruchamiający statyczny framework `ComposeApp`.
 
 ## Architektura i kluczowe elementy
 
-- **Warstwy** (`composeApp/src/commonMain/kotlin/com/pl/myworkoutapp/`): `core`, `data`, `domain`, `di`, `ui`.
+- **Kierunek zależności**: `:data` i `:presentation` zależą od `:domain`; `:domain` nie zależy od frameworków ani implementacji danych. `:core` zawiera wyłącznie neutralne API, a `:composeApp` składa moduły i platformy.
 - **Wzorzec prezentacji**: UDF/MVI — `StateFlow<*UiState>`, obsługa akcji przez `onAction(*Action)` oraz jednorazowe zdarzenia przez `Channel<*Event>` (`ObserveAsEvents`).
-- **Nawigacja**: dwa grafy — główny z dolnym paskiem nawigacji (`Plans`, `Workouts`, `Reports`, `Settings`, plus szczegóły treningu i edytor ćwiczeń) oraz pełnoekranowy `WorkoutExecution`.
-- **Silnik treningu** ([ui/execution/engine](./composeApp/src/commonMain/kotlin/com/pl/myworkoutapp/ui/execution/engine)): przejścia stanów i logika kroków realizowane przez czystego `ExecutionReducer` i stanowy `WorkoutExecutionEngine`.
-- **Struktura treningów**: przechowywana płasko w bazie (`CustomWorkoutItemEntity` z `parentId` i `position`), a w UI reprezentowana jako drzewo ([ui/workouts/tree](./composeApp/src/commonMain/kotlin/com/pl/myworkoutapp/ui/workouts/tree)). Konwersję zapewniają `WorkoutFlatteningMapper` oraz `WorkoutEntityTreeBuilder`.
+- **Nawigacja**: grafy ekranów znajdują się w `:presentation`; przepływ aplikacji jest składany przez host `:composeApp`.
+- **Silnik treningu** ([domain/execution](./domain/src/commonMain/kotlin/com/pl/myworkoutapp/domain/execution)): przejścia stanów i logika kroków realizowane przez czysty `ExecutionStateMachine` oraz stanowy `WorkoutExecutionEngine`.
+- **Struktura treningów**: przechowywana płasko w bazie (`CustomWorkoutItemEntity` z `parentId` i `position`), a w UI reprezentowana jako drzewo ([ui/workouts/tree](./presentation/src/commonMain/kotlin/com/pl/myworkoutapp/ui/workouts/tree)). Mapowanie do/z bazy należy do `:data`.
 - **Dependency Injection**: Koin (`sharedModule` + `expect`/`actual platformModule`).
 - **Przechowywanie danych**:
   - Baza lokalna: Room KMP + `BundledSQLiteDriver` (`WorkoutDatabase`).
@@ -38,7 +40,7 @@ Wybrane zależności (wersje w [gradle/libs.versions.toml](./gradle/libs.version
 - Kotlin `2.5.0`, AGP `9.5.3`, KSP `2.3.6`
 - Compose Multiplatform `1.13.0`, Material 3 `1.13.0`, Navigation Compose `2.10.0`
 - Koin `4.2.2`
-- Room KMP `2.8.5`, `sqlite-bundled` `2.7.1` (KSP skonfigurowane obecnie dla `kspAndroid` i `kspJvm`)
+- Room KMP `2.8.5`, `sqlite-bundled` `2.7.1` (KSP skonfigurowane dla Android, JVM i iOS)
 - DataStore Preferences `1.3.0`
 - `kotlinx-serialization-json` `1.13.0`, `kotlinx-datetime` `0.9.1`, `multiplatform-markdown-renderer` `0.47.0`
 - Android: `minSdk = 26`, `compileSdk = 37.2`, Java 11
@@ -78,21 +80,21 @@ Otwórz katalog [iosApp](./iosApp) w Xcode i uruchom aplikację lub skorzystaj z
 
 ## Testy
 
-Wspólne testy jednostkowe w `composeApp/src/commonTest` (m.in. obsługa i mutacje drzewa treningów: `WorkoutTreeBuilderTest`, `WorkoutTreeFlattenTest`, `WorkoutTreeMutationTest`, `WorkoutDropHandlerTest`):
+Testy wspólne znajdują się w `domain/src/commonTest` i `presentation/src/commonTest` (m.in. testy silnika wykonania i drzewa treningów). `data/src/commonTest` jest docelowym miejscem na testy mapperów i adapterów danych, ale obecnie nie zawiera testów.
 
 - macOS/Linux:
   ```shell
-  ./gradlew :composeApp:jvmTest
+  ./gradlew :domain:jvmTest :presentation:jvmTest
   ```
 - Windows:
   ```shell
-  .\gradlew.bat :composeApp:jvmTest
+  .\gradlew.bat :domain:jvmTest :presentation:jvmTest
   ```
 
 ## Dodatkowe uwagi
 
 - Zadanie Gradle `generateAppConfig` w [composeApp/build.gradle.kts](./composeApp/build.gradle.kts) generuje `AppConfig.kt` z hashem i znacznikiem czasu ostatniego commita Git.
-- Pliki zrzutów `*.txt` oraz `modellisting.bat` w `composeApp/src/commonMain/kotlin/com/pl/myworkoutapp/` są robocze i należy je ignorować.
+- Pliki zrzutów `*.txt` oraz `modellisting.bat` w `presentation/src/commonMain/kotlin/com/pl/myworkoutapp/` są robocze i należy je ignorować; ta reguła nie obejmuje plików zasobów w `composeResources`.
 
 ---
 

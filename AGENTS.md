@@ -2,34 +2,40 @@
 
 ## Przegląd i moduły
 - Projekt Kotlin Multiplatform + Compose Multiplatform (Android, iOS, Desktop JVM).
-- `:composeApp` (`androidKmpLibrary`): cała logika, domena, dane, UI, DI i zasoby.
+- `:composeApp` (`androidKmpLibrary`): host KMP i composition root; zawiera `App()`, konfigurację platform, agregację Koin i framework `ComposeApp`.
+- `:core`: neutralne helpery i abstrakcje współdzielone przez warstwy.
+- `:domain`: modele, kontrakty, use case'y i logika domenowa.
+- `:data`: implementacje kontraktów i adaptery persystencji.
+- `:presentation`: Compose UI, ViewModele, nawigacja i zasoby UI.
 - `:androidApp` (`android.application`): wyłącznie `WorkoutApplication`, `MainActivity`, manifest i ikony.
 - `iosApp/`: cienki host SwiftUI dla statycznego frameworka `ComposeApp`.
+- Szczegóły struktury, wzorców i testów są w `core/AGENTS.md`, `domain/AGENTS.md`, `data/AGENTS.md` i `presentation/AGENTS.md`; pliki modułowe uzupełniają, a nie zastępują reguły projektu.
 
 ## Komendy
 - Android build: `./gradlew :androidApp:assembleDebug` (NIE `:composeApp:assembleDebug`).
 - Desktop uruchomienie: `./gradlew :composeApp:run`.
-- Testy wspólne: `./gradlew :composeApp:jvmTest` (lub odpowiednie zadanie testowe KMP dla hosta).
+- Testy wspólne: `./gradlew :domain:jvmTest :presentation:jvmTest`; dodaj `:data:jvmTest`, gdy pojawią się testy warstwy danych.
+- Pełny build wszystkich targetów: `./gradlew build` (iOS wymaga macOS).
 
 ## Architektura i konwencje
-- Warstwy w `composeApp/src/commonMain/kotlin/com/pl/myworkoutapp/`: `core`, `data`, `domain`, `di`, `ui`.
-- UI: Compose Multiplatform + Material 3, zasoby w `commonMain/composeResources` (`values` i `values-pl`).
-- Wzorzec prezentacji: UDF/MVI — `StateFlow<*UiState>`, `onAction(*Action)`, jednorazowe zdarzenia przez `Channel<*Event>` (`ObserveAsEvents`).
-- Silnik treningu (`ui/execution/engine/`): nie przenosić logiki kroków/timera do `WorkoutExecutionViewModel` — cała logika przejść należy do czystego `ExecutionReducer`.
-- Struktura treningów: w Room przechowywana płasko (`CustomWorkoutItemEntity` z `parentId`, `position`), w UI jako drzewo (`ui/workouts/tree/`). Zmiany w drzewie utrzymywać spójne z `WorkoutFlatteningMapper` i `WorkoutEntityTreeBuilder`.
-- DI: Koin (`sharedModule` + `expect/actual platformModule`). Obiekty stanowe rejestrować przez `factoryOf` (np. `WorkoutExecutionEngine`), ViewModele przez `viewModelOf`.
-- Zależności platformowe dodawać przez `expect`/`actual` lub interfejsy w `commonMain` bindowane w `platformModule` (Android / iOS / JVM).
+- Kierunek zależności: `:domain` ← `:data`, `:presentation`; `:core` zawiera neutralne API; `:composeApp` łączy warstwy i platformy. Nie uzależniaj `:presentation` od `:data` ani `:domain` od UI/persystencji.
+- `:composeApp` jest composition root (`sharedModule` + `expect/actual platformModule`); rejestruj obiekty stanowe przez `factoryOf`, ViewModele przez `viewModelOf`.
+- Logika przejść treningu należy do `ExecutionStateMachine` w `:domain`; `WorkoutExecutionViewModel` odpowiada za integrację i prezentację, nie logikę kroków ani timera. Szczegóły opisują `domain/AGENTS.md` i `presentation/AGENTS.md`.
+- Zmiany struktury treningu utrzymuj spójne między modelem domenowym, płaskim zapisem w Room i drzewem prezentacji; szczegóły mapowania opisują przewodniki `domain`, `data` i `presentation`.
+- Zależności platformowe dodawaj przez `expect`/`actual` lub interfejsy w `commonMain` bindowane w `platformModule` (Android / iOS / JVM).
+- Nowy plik projektowy (kod, test, zasób, dokumentację) dodawaj jawnie do indeksu przez `git add -- <ścieżka>`. Nigdy nie commituj samodzielnie. Nie stage'uj zmodyfikowanych istniejących plików ani plików spoza zakresu; nie używaj `git add .`, `git add -A` ani `git add -u`. Po stage'owaniu podaj sposób cofnięcia: `git restore --staged -- <ścieżki>`.
+- Przenoszenie pliku lub klasy do innego pakietu oraz zmiana nazwy pliku lub klasy: stosuj skill `przenoszenie-plikow-z-historia-git`. W takim refaktorze stage'uj wyłącznie ścieżki tej zmiany, aby Git wykazał rename; cofnięcie: `git restore --staged -- <ścieżki>`. Nie obejmuje to commita ani plików spoza zakresu.
 
 ## Przechowywanie danych i zasoby
-- Baza danych: Room KMP + `BundledSQLiteDriver` (`WorkoutDatabase`, `schemas/`). Przy zmianie encji pamiętaj o migracji i schemacie oraz o kompilatorze KSP dla wszystkich wspieranych targetów.
-- Ustawienia i profil: DataStore Preferences (`AppSettingRepositoryImpl`).
-- Brak aktywnej warstwy HTTP/API — nie wprowadzać Ktor/Retrofit bez wyraźnego polecenia.
+- Room KMP używa `BundledSQLiteDriver`; przy zmianie encji aktualizuj schemat, migracje i konfigurację KSP dla wspieranych targetów. Szczegóły persystencji są w `data/AGENTS.md`.
+- Opisy ćwiczeń EN/PL należą do `:data`, zasoby UI do `:presentation`; nie wprowadzaj zależności `:domain` → Compose Resources.
+- Brak aktywnej warstwy HTTP/API — nie wprowadzaj Ktor/Retrofit bez wyraźnego polecenia.
 
 ## Logowanie, błędy i język
-- Używać `com.pl.myworkoutapp.core.Log`, nie dodawać nowych `println(...)`.
-- W blokach `try/catch` w korutynach zawsze przepuszczać `CancellationException`.
-- Komunikaty dla użytkownika modelować przez `UiText` i zasoby stringów (EN + PL), a błędy/sukcesy globalne przekazywać przez `MessageCoordinator`.
+- Używaj `com.pl.myworkoutapp.core.Log`, nie dodawaj nowych `println(...)`.
+- W blokach `try/catch` w korutynach zawsze przepuszczaj `CancellationException`.
+- Komunikaty dla użytkownika modeluj przez `UiText` i zasoby stringów EN/PL, a globalne błędy/sukcesy przekazuj przez `MessageCoordinator`.
 
 ## Testy
-- Nową logikę czystą (`domain/usecase`, `ExecutionReducer`, `ui/workouts/tree`, mappery) testować w `composeApp/src/commonTest` z użyciem `kotlin.test`.
-- Ignorować pliki zrzutów `*.txt` i `modellisting.bat` w `composeApp/src/commonMain/kotlin/com/pl/myworkoutapp/`.
+- Testy logiki umieszczaj w `commonTest` modułu, którego dotyczy zmiana, i używaj `kotlin.test`; szczegóły i przykłady są w przewodnikach modułowych.
+- Ignoruj pliki zrzutów `*.txt` i `modellisting.bat` w `presentation/src/commonMain/kotlin/com/pl/myworkoutapp/`; reguła nie dotyczy plików zasobów w `composeResources`.

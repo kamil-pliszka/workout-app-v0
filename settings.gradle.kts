@@ -34,3 +34,7 @@ plugins {
 
 include(":composeApp")
 include(":androidApp")
+include(":core")
+include(":domain")
+include(":data")
+include(":presentation")

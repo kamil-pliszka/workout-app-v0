@@ -5,8 +5,6 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.androidKmpLibrary)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room)
 }
 
 kotlin {
@@ -63,21 +61,16 @@ kotlin {
                 implementation(libs.koin.compose.viewmodel)
                 api(libs.koin.core)
 
-                implementation(libs.kotlinx.serialization.json)
+                implementation(projects.core)
+                implementation(projects.domain)
+                implementation(projects.data)
+                implementation(projects.presentation)
                 implementation(libs.androidx.room.runtime)
                 implementation(libs.sqlite.bundled)
-                implementation(libs.jetbrains.compose.navigation)
-                //implementation(libs.compose.material.icons.extended)
-                implementation(libs.compose.markdown)
-                implementation(libs.compose.markdown.material3)
-
                 implementation(libs.androidx.datastore)
                 implementation(libs.androidx.datastore.preferences)
-                implementation(libs.kotlinx.datetime)
+                implementation(libs.jetbrains.compose.navigation)
             }
-            kotlin.srcDir(
-                layout.buildDirectory.dir("generated/source/appConfig")
-            )
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -101,24 +94,12 @@ compose.desktop {
             packageVersion = "1.0.0"
 
             windows {
-                iconFile.set(file("src/commonMain/composeResources/drawable/app_icon.png"))
+                iconFile.set(file("../presentation/src/commonMain/composeResources/drawable/app_icon.png"))
             }
         }
     }
 }
 
-//compose.resources {
-//    publicResClass = true
-//}
-
-room {
-    schemaDirectory("$projectDir/schemas")
-}
-
-dependencies {
-    kspAndroid(libs.androidx.room.compiler)
-    add("kspJvm", libs.androidx.room.compiler)
-}
 
 //tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
 //    dependsOn(tasks.named("generateAppConfig"))
@@ -198,21 +179,54 @@ abstract class GenerateAppConfigTask : DefaultTask() {
     }
 }
 
+abstract class GitCommandValueSource : ValueSource<String, GitCommandValueSource.Parameters> {
+
+    interface Parameters : ValueSourceParameters {
+        val workingDirectory: DirectoryProperty
+        val arguments: ListProperty<String>
+        val fallback: Property<String>
+    }
+
+    override fun obtain(): String {
+        val fallbackValue = parameters.fallback.get()
+        return try {
+            val process = ProcessBuilder(listOf("git") + parameters.arguments.get())
+                .directory(parameters.workingDirectory.get().asFile)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+            val exitCode = process.waitFor()
+            if (exitCode == 0 && output.isNotEmpty()) output else fallbackValue
+        } catch (_: Exception) {
+            fallbackValue
+        }
+    }
+}
+
 val generateAppConfig = tasks.register<GenerateAppConfigTask>("generateAppConfig") {
     outputDir.set(layout.buildDirectory.dir("generated/source/appConfig"))
     //outputs.upToDateWhen { false }
     gitHash.set(
-        providers.exec {
-            commandLine("git", "rev-parse", "--short=8", "HEAD")
-        }.standardOutput.asText.map { it.trim() }.orElse("nogit")
+        providers.of(GitCommandValueSource::class) {
+            parameters.workingDirectory.set(layout.projectDirectory)
+            parameters.arguments.set(listOf("rev-parse", "--short=8", "HEAD"))
+            parameters.fallback.set("nogit")
+        }.map { value -> value.takeIf { it.matches(Regex("[0-9a-fA-F]+")) } ?: "nogit" }
     )
     gitEpoch.set(
-        providers.exec {
-            commandLine("git", "log", "-1", "--format=%ct")
-        }.standardOutput.asText.map { it.trim() }.orElse("0")
+        providers.of(GitCommandValueSource::class) {
+            parameters.workingDirectory.set(layout.projectDirectory)
+            parameters.arguments.set(listOf("log", "-1", "--format=%ct"))
+            parameters.fallback.set("0")
+        }.map { value -> value.toIntOrNull()?.toString() ?: "0" }
     )
 }
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+
+kotlin.sourceSets.commonMain.configure {
+    kotlin.srcDir(generateAppConfig.flatMap { it.outputDir })
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
     dependsOn(generateAppConfig)
 }
 tasks.withType<com.google.devtools.ksp.gradle.KspAATask>().configureEach {

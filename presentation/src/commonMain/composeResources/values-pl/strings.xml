@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<resources>
+    <string name="lang_pl">Polski</string>
+    <string name="lang_en">Angielski</string>
+    <string name="choose_lang">Wybierz język</string>
+    <string name="error_during_processing">Błąd podczas przetwarzania: %1$s</string>
+
+    <string name="btn_close">Zamknij</string>
+    <string name="btn_cancel">Anuluj</string>
+    <string name="btn_save">Zapisz</string>
+    <string name="btn_delete">Usuń</string>
+    <string name="btn_create">Stwórz</string>
+    <string name="btn_apply">Zastosuj</string>
+    <string name="btn_reset">Wyczyść</string>
+    <string name="btn_add">Dodaj</string>
+    <string name="btn_choose">Wybierz</string>
+    <string name="btn_back">Wstecz</string>
+    <string name="btn_edit">Edytuj</string>
+    <string name="btn_next">Dalej</string>
+
+    <string name="navigation_plans">Zestawy</string>
+    <string name="navigation_workouts">Treningi</string>
+    <string name="navigation_reports">Raporty</string>
+    <string name="navigation_settings">Ustawienia</string>
+
+    <string name="settings_profile">Profil</string>
+    <string name="settings_general">Ogólne</string>
+    <string name="settings_language">Język aplikacji</string>
+    <string name="settings_backup_and_recovery">Kopia zapasowa i przywracanie</string>
+    <string name="settings_csv_export">Eksport do CSV</string>
+    <string name="settings_csv_import">Import z CSV</string>
+    <string name="settings_reset">Usuwanie</string>
+    <string name="settings_reset_backup">Usuwanie/Odzyskiwanie</string>
+    <string name="settings_delete_all_data">Usuń dane</string>
+    <string name="settings_processing_csv_please_be_patient">Przetwarzam csv…, nie gorączkuj się</string>
+    <string name="settings_delete_all_data_question">Usunąć dane?</string>
+    <string name="settings_delete_all_data_description">Czy na pewno jesteś pewien że chcesz usunąć dane?</string>
+    <string name="settings_delete_all_data_delete_button">Usuń</string>
+    <string name="settings_version">Wersja</string>
+    <string name="profile_error_in_avatar_image">Niepoprawne zdjęcie profilowe</string>
+    <string name="profile_pick_from_gallery">Wybierz z galerii</string>
+    <string name="profile_take_a_photo">Zrób zdjęcie</string>
+    <string name="profile_save">Zapisz</string>
+    <string name="profile_error_invalid_weight">Podaj poprawną wagę (%1$s–%2$s kg)</string>
+    <string name="profile_error_invalid_birth_year">Podaj poprawny rok urodzenia (%1$s–%2$s)</string>
+
+    <string name="confirmation_title">Potwierdzenie</string>
+    <string name="confirmation_are_you_sure">Na pewno?</string>
+    <string name="confirmation_confitm_text">Tak</string>
+    <string name="confirmation_cancel_text">Anulaj</string>
+
+    <string name="difficulty_beginner">Początkujący</string>
+    <string name="difficulty_intermediate">Średniozaawansowany</string>
+    <string name="difficulty_advanced">Zaawansowany</string>
+
+    <string name="plans_belly_fat_burn">Spalanie tłuszczu z brzucha</string>
+    <string name="plans_six_pack_abs">Twój brzuch jak kaloryfer</string>
+    <string name="plans_rock_solid_abs">Mięśnie brzucha twarde jak skała</string>
+    <string name="plans_day_number">Dzień %1$s</string>
+    <string name="plans_rest_day">Dzień odpoczynku</string>
+    <string name="plans_day_start">Uruchom</string>
+    <string name="plans_day_resume">Wznów</string>
+
+    <string name="workouts_qty_reps_per_side">x %1$s na stronę</string>
+
+    <string name="workouts_phase_warmup">Rozgrzewka</string>
+    <string name="workouts_phase_training">Trening</string>
+    <string name="workouts_phase_coldown">Schłodzenie</string>
+    <string name="workouts_add_exercise">Ćwiczenie</string>
+    <string name="workouts_add_workout">Trening</string>
+
+    <string name="workout_start">Uruchom</string>
+    <string name="workout_close">Zamknij</string>
+    <string name="workout_change">Zmień</string>
+    <string name="workout_qty_save">Zapisz</string>
+    <string name="workout_reset">Wyczyść</string>
+    <string name="workout_save">Zapisz</string>
+    <string name="workout_saved_success">Zestaw ćwiczeń został zapisany</string>
+    <string name="workout_add_exercise">Ćwiczenie</string>
+    <string name="workout_add_circuit">Obwód</string>
+    <string name="workout_add_items">Dodaj elementy treningu</string>
+    <string name="workout_empty_items">Brak ćwiczeń dodanych do treningu</string>
+    <string name="workout_initial_name">Mój trening</string>
+    <string name="workout_initial_desc">Opis treningu</string>
+    <string name="workout_details">Dane treningu</string>
+    <string name="workout_desc">Opis</string>
+    <string name="workout_name">Nazwa</string>
+
+
+    <string name="workout_editor_delete_title">Usunięcie elementu</string>
+    <string name="workout_editor_delete_question">Czy na pewno chcesz usunąć element?</string>
+    <string name="workout_editor_choose_image">Wybierz zdjęcie</string>
+    <string name="workout_view_delete_title">Potwierdź usunięcie</string>
+    <string name="workout_view_delete_question">Czy na pewno chcesz usunąć ten trening?</string>
+    <string name="workout_view_reset_title">Czyszczenie zmian</string>
+    <string name="workout_view_reset_question">Czy na pewno chcesz wyczyścić zmiany wprowadzone do treningu?</string>
+    <string name="workout_delete_success">Operacja przebiegła pomyślnie</string>
+
+    <string name="workout_validation_err_empty_circuit">Pusty obwód</string>
+    <string name="workout_validation_err_empty_workout">Pusty trening</string>
+    <string name="workout_validation_err_empty_desc">Pusty opis</string>
+    <string name="workout_validation_err_empty_name">Pusta nazwa</string>
+    <string name="workout_validation_err_empty_image">Pusty obrazek</string>
+
+    <string name="circuit_label">Obwód</string>
+    <string name="circuit_label_new">Obwód (nowy)</string>
+    <string name="circuit_label_edit">Obwód (edycja)</string>
+    <string name="circuit_phase">Faza</string>
+    <string name="circuit_name_label">Nazwa (opcjonalna)</string>
+    <string name="circuit_structure">Struktura</string>
+    <string name="circuit_structure_standard">Zwykła</string>
+    <string name="circuit_structure_emom">EMOM</string>
+    <string name="circuit_structure_amrap">AMRAP</string>
+    <string name="circuit_structure_tabata">Tabata</string>
+    <string name="circuit_structure_desc_standard">Obwód x%1$d</string>
+    <string name="circuit_structure_desc_emom">EMOM %1$d minut</string>
+    <string name="circuit_structure_desc_amrap">AMRAP %1$d sekund</string>
+    <string name="circuit_structure_desc_tabata">Tabata x%1$d %2$d/%3$d</string>
+    <string name="circuit_rounds">Powtórzenia</string>
+    <string name="circuit_emom_minutes">Minuty</string>
+    <string name="circuit_amrap_minutes">Czas trwania (min)</string>
+    <string name="circuit_tabata_rounds">Rundy/Cykle</string>
+    <string name="circuit_tabata_worksec">Trening (sek)</string>
+    <string name="circuit_tabata_restsec">Odpoczynek (sek)</string>
+    <string name="circuit_error_numer_must_be_greater_zero">Musi być większy niż 0</string>
+
+    <string name="exercise_description_label">Opis ćwiczenia</string>
+    <string name="exercise_qty_reps">Powtórzenia</string>
+    <string name="exercise_qty_reps_per_side">Powtórzenia (każda strona)</string>
+    <string name="exercise_qty_duration">Czas trwania</string>
+    <string name="exercise_qty_distance">Dystans</string>
+    <string name="exercise_exchange">Zamień</string>
+    <string name="exercise_clear">Wyczyść</string>
+    <string name="exercise_current">Bieżące</string>
+    <string name="exercise_exchange_with">Zamień na...</string>
+    <string name="exercise_exercises_all">Wszystkie (%1$d)</string>
+    <string name="exercise_exercises_filtered">Filtrowane (%1$d)</string>
+    <string name="exercise_editor_name">Nazwa</string>
+    <string name="exercise_editor_desc">Opis</string>
+    <string name="exercise_editor_desc_info">Pozostaw puste aby korzystać z bazowego opisu, obrazu</string>
+    <string name="exercise_editor_seconds_per_rep">Ilość sekund na powtórzenie</string>
+    <string name="exercise_editor_seconds_per_rep_info">Np: 3.0 = pompka</string>
+    <string name="exercise_editor_meters_per_second">Ilość metrów na sekundę</string>
+    <string name="exercise_editor_meters_per_second_info">Np: 2.8 = średni bieg</string>
+    <string name="exercise_editor_choose_image">Wybierz zdjęcie</string>
+    <string name="exercise_editor_save_success">Ćwiczenie zostało zapisane</string>
+    <string name="exercise_editor_save_failed">Błąd podczas zapisu ćwiczenia %1$s</string>
+
+    <string name="exercise_filters_label">Filtry</string>
+    <string name="exercise_filters_muscle_groups">Grupy mięśni : (%1$d)</string>
+    <string name="exercise_filters_equipment">Wyposażenie : (%1$d)</string>
+    <string name="exercise_filters_exe_type">Rodzaj : (%1$d)</string>
+
+    <string name="exercise_editor_muscle_groups">Grupa mięśniowa</string>
+    <string name="exercise_editor_equipment">Wyposażenie</string>
+    <string name="exercise_editor_exe_type">Typ ćwiczenia</string>
+    <string name="exercise_editor_qty_type">Jednostka miary</string>
+    <string name="exercise_editor_qty_value">Domyślna wartość</string>
+    <string name="exercise_editor_params">Parametry</string>
+    <string name="exercise_editor_met">MET</string>
+    <string name="exercise_editor_met_info">Np. 6 = średnia intensywność</string>
+    <string name="exercise_editor_choose_value">Wybierz...</string>
+    <string name="exercise_editor_add_exercise">Nowe ćwiczenie</string>
+    <string name="exercise_editor_edit_exercise">Edycja ćwiczenia</string>
+
+    <string name="muscle_group_abs">Mięśnie brzucha</string>
+    <string name="muscle_group_back">Mięśnie pleców</string>
+    <string name="muscle_group_chest">Klata</string>
+    <string name="muscle_group_arms">Ramiona</string>
+    <string name="muscle_group_legs">Nogi</string>
+    <string name="muscle_group_core">Mięśnie głębokie</string>
+
+    <string name="equipment_bodyweight">Ciężar ciała</string>
+    <string name="equipment_dumbbells">Hantle</string>
+    <string name="equipment_barbell">Sztanga</string>
+    <string name="equipment_kettlebell">Kettlebell</string>
+    <string name="equipment_resistance_bands">Taśmy oporowe</string>
+    <string name="equipment_machine">Atlas</string>
+    <string name="equipment_rope">Lina</string>
+    <string name="equipment_rings">Pierścienie</string>
+    <string name="equipment_pullup_bar">Drążek</string>
+
+    <string name="exercise_type_cardio">Cardio</string>
+    <string name="exercise_type_strength">Siłowy</string>
+    <string name="exercise_type_mobility">Mobilność</string>
+    <string name="exercise_type_stretch">Rozciąganie</string>
+
+    <string name="exercise_jumping_jacks">PAJACYKI</string>
+    <string name="exercise_push_up">POMPKI</string>
+    <string name="exercise_plank">DESKA</string>
+
+    <string name="speech_text_half_time">Połowa czasu</string>
+    <string name="speech_text_rest_finished">Koniec przerwy</string>
+</resources>

@@ -16,7 +16,7 @@ użytkownika, kontrolowaną pętlą testów i code review oraz bez modyfikacji h
 ## Twarde zasady
 
 - **Nie pisz kodu przed akceptacją planu** (chyba że użytkownik wprost zaznaczył, że plan jest już zatwierdzony).
-- **Żadnych mutujących operacji git**: nie uruchamiaj `git add`, `git commit`, `git push`, `git reset`, `git restore`, `git checkout --`, `git stash` ani `git clean`. Dozwolone są wyłącznie komendy tylko do odczytu (`git status`, `git diff`).
+- **Kontrola nad gitem po stronie użytkownika**: nigdy nie uruchamiaj `git commit`, `git push`, `git reset`, `git restore` bez `--staged`, `git checkout --`, `git stash` ani `git clean` - commit i jego treść zostają po stronie użytkownika. `git add -- <ścieżka>` jest dozwolone w dwóch przypadkach: nowy plik projektowy utworzony w ramach zadania (dodawaj go od razu do indeksu po utworzeniu) oraz przeniesienie lub zmiana nazwy pliku czy klasy (`git add -- <ścieżki>`, cofnięcie `git restore --staged -- <ścieżki>`) według skilla `przenoszenie-plikow-z-historia-git`, bo tylko porównanie HEAD z indeksem pokazuje parę jako `R`. Ścieżki podawaj jawnie, nigdy `git add .`, `git add -A` ani `git add -u`; nie stage'uj zmodyfikowanych istniejących plików ani plików spoza zakresu zmiany. `git add` nie jest objęty kartą Zatwierdź/Odrzuć, więc po stage'owaniu powiedz użytkownikowi, że zmienił się indeks, i podaj komendę cofnięcia. Pozostałe komendy gita tylko do odczytu (`git status`, `git diff`, `git log`, `git show`).
 - **Trzymaj się zakresu planu**: nie rób niepowiązanych refaktoryzacji ani zmian „przy okazji".
 - **Przestrzegaj [AGENTS.md](../../../AGENTS.md)**: konwencji KMP/Compose, `com.pl.myworkoutapp.core.Log`, przepuszczania `CancellationException`, zasobów EN+PL oraz architektury projektu.
 - **Limit iteracji**: maksymalnie **3 pełne pętle** poprawki → testy → code review. Jeśli po 3. iteracji nadal są błędy lub blokery, zatrzymaj się i opisz użytkownikowi przyczynę oraz opcje rozwiązania.
@@ -41,7 +41,7 @@ użytkownika, kontrolowaną pętlą testów i code review oraz bez modyfikacji h
 
 4. **Wczytaj aktualną wersję pliku planu** z dysku (użytkownik mógł go zmodyfikować między turami!). Jeśli w planie pojawiły się niejasności lub sprzeczności, dopytaj przed kodowaniem.
 5. **Zaimplementuj zmiany** ściśle według zatwierdzonego planu:
-   - Nie commituj i nie stage'uj zmian w git.
+   - Nie commituj zmian w git. Nowy plik projektowy (kod, test, zasób, dokumentacja) dodawaj od razu do indeksu (`git add -- <ścieżka>`); przy przeniesieniu lub zmianie nazwy pliku czy klasy stage'uj ścieżki tej zmiany według skilla `przenoszenie-plikow-z-historia-git`. Zmodyfikowanych istniejących plików nie stage'uj.
    - Nową logikę czystą (`domain/usecase`, `ExecutionReducer`, `ui/workouts/tree`, mappery) pokryj testami jednostkowymi w `composeApp/src/commonTest` z użyciem `kotlin.test`.
    - Pamiętaj o obu językach w `composeResources` (`values` i `values-pl`), jeśli dodajesz/zmieniasz teksty UI.
 
@@ -77,4 +77,4 @@ użytkownika, kontrolowaną pętlą testów i code review oraz bez modyfikacji h
     - Wyniki testów i buildu (dokładne uruchomione komendy i status) oraz ewentualne ograniczenia hosta (np. brak weryfikacji iOS na Windows).
     - Krótki wynik code review (brak blokerów + ewentualne sugestie nice-to-have).
     - **Checklista testów manualnych** (konkretne kroki do sprawdzenia po uruchomieniu aplikacji).
-    - Przypomnienie, że **nie wykonano żadnego commita ani stagingu** — użytkownik ręcznie uruchamia aplikację, weryfikuje zmiany i decyduje o commicie (oraz czy zostawić/usunąć plik planu `docs/plans/...md`).
+    - Przypomnienie, że **nie wykonano żadnego commita**, a w indeksie znalazły się wyłącznie nowe pliki projektowe oraz ścieżki przeniesienia lub zmiany nazwy (zgodnie z `Twardymi zasadami`) - użytkownik ręcznie uruchamia aplikację, weryfikuje zmiany i decyduje o commicie (oraz czy zostawić/usunąć plik planu `docs/plans/...md`).

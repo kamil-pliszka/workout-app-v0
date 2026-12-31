@@ -7,7 +7,7 @@ import com.pl.myworkoutapp.data.prefs.DataStoreProvider
 import com.pl.myworkoutapp.domain.StorageSupport
 import com.pl.myworkoutapp.ui.common.KeepScreenController
 import com.pl.myworkoutapp.ui.effects.AndroidPlatformEffects
-import com.pl.myworkoutapp.ui.effects.PlatformEffects
+import com.pl.myworkoutapp.domain.execution.PlatformEffects
 import org.koin.android.ext.koin.androidApplication
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
